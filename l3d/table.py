@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-DESIGNS: dict[str, int] = {"track": 0, "cross": 1, "grid": 2, "static": 3, "selfmatch": 4, "swap": 5}
+DESIGNS: dict[str, int] = {"track": 0, "cross": 1, "grid": 2, "static": 3, "selfmatch": 4, "swap": 5, "frame": 6}
 
 # Scalar (0-d) keys: name -> kind ("str", "int", "bool").
 SCALAR_KEYS: dict[str, str] = {

@@ -32,10 +32,14 @@ import torch  # noqa: E402
 from eval_track3d_in_worldtrack import _compute_average_pts_within_thresh, _compute_scale_factor_global  # noqa: E402
 from l3d.engine import QueryEngine  # noqa: E402
 from l3d.flow3r_engine import Flow3rEngine  # noqa: E402
+from l3d.pointmap_engine import ENGINES as POINTMAP_ENGINES  # noqa: E402
+from l3d.pointmap_engine import default_root, make_engine  # noqa: E402
 from l3d.worldtrack_clip import WorldTrackClip, load_clip  # noqa: E402
 from src.core import build_logger, seed_everything  # noqa: E402
 
-DESIGN_NAMES: dict[int, str] = {0: "track", 1: "cross", 2: "grid", 3: "static", 4: "selfmatch", 5: "swap"}
+DESIGN_NAMES: dict[int, str] = {0: "track", 1: "cross", 2: "grid", 3: "static", 4: "selfmatch", 5: "swap", 6: "frame"}
+# Designs a per-frame point-map model (no correspondence across time) can answer: every row has t_s == t_t.
+POINTMAP_DESIGNS: frozenset[int] = frozenset({2, 6})
 
 # Section 4 constants.
 CROSS_MAX_TRACKS = 256
@@ -45,6 +49,7 @@ CROSS_NUM_CAMERAS = 6
 GRID_SIZE = 32
 GRID_CAM_OFFSET = 4
 STATIC_MAX_TRACKS = 256
+FRAME_MAX_TRACKS = 512
 MIN_DEPTH = 1e-8
 
 QUERY_FIELDS: tuple[str, ...] = ("design", "q_track", "q_parent", "q_u", "q_v", "q_ts", "q_tt", "q_tc")
@@ -110,7 +115,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--amp", default="none", choices=("none", "bf16", "fp16"), help="CUDA autocast (default off).")
     parser.add_argument("--ckpt-mmap", action="store_true", help="Memory-map the checkpoint (lower peak RAM).")
     parser.add_argument("--overwrite", action="store_true", help="Recompute clips whose table already exists.")
-    parser.add_argument("--model", default="opend4rt", choices=("opend4rt", "flow3r"), help="Which model answers the queries.")
+    parser.add_argument("--model", default="opend4rt", choices=("opend4rt", "flow3r", *sorted(POINTMAP_ENGINES)),
+                        help="Which model answers the queries. moge2, pi3 and vggt are per-frame point-map models: "
+                             "designs 2 and 6 only (scripts/l3d/setup_pointmap_models.sh).")
+    parser.add_argument("--frames-per-pass", type=int, default=0,
+                        help="pi3/vggt: run the model on chunks of this many consecutive frames (0 = the whole clip).")
+    parser.add_argument("--pointmap-root", default="", help="pi3/vggt/moge2: repository clone (default third_party/<repo>).")
+    parser.add_argument("--hf-id", default="", help="pi3/vggt/moge2: Hugging Face weights (default: the released model).")
     parser.add_argument("--flow3r-root", default="third_party/flow3r", help="flow3r clone (scripts/l3d/setup_flow3r.sh).")
     parser.add_argument("--pair-chunk", type=int, default=8, help="flow3r: frame pairs per flow-head call.")
     parser.add_argument(
@@ -335,6 +346,33 @@ def build_static_design(clip: WorldTrackClip, rng: np.random.Generator) -> dict[
     return _make_queries(3, track, uv[:, 0], uv[:, 1], ts, tt, tc)
 
 
+def build_frame_design(clip: WorldTrackClip, rng: np.random.Generator) -> dict[str, np.ndarray]:
+    """Design 6: one frame at a time. For every frame t, up to 512 tracks valid at t (random, sorted), at their
+    GT pixel, with `t_s = t_t = t` and `t_c in {t, 0}` (one row when t = 0). No correspondence across time is
+    needed, so per-frame point-map models answer it too."""
+    valid = valid_source_mask(clip)
+    rows_n: list[np.ndarray] = []
+    rows_t: list[np.ndarray] = []
+    rows_c: list[np.ndarray] = []
+    for t in range(clip.T):
+        cand = np.flatnonzero(valid[t])
+        if cand.size > FRAME_MAX_TRACKS:
+            cand = np.sort(rng.choice(cand, size=FRAME_MAX_TRACKS, replace=False))
+        for c in _dedupe([t, 0]):
+            rows_n.append(cand)
+            rows_t.append(np.full(cand.shape, t, dtype=np.int64))
+            rows_c.append(np.full(cand.shape, c, dtype=np.int64))
+    if not rows_n:
+        return _empty_queries(6)
+    track = np.concatenate(rows_n)
+    if track.size == 0:
+        return _empty_queries(6)
+    tt = np.concatenate(rows_t)
+    tc = np.concatenate(rows_c)
+    uv = clip.gt_uv[tt, track]
+    return _make_queries(6, track, uv[:, 0], uv[:, 1], tt, tt, tc)
+
+
 def check_designs(designs: list[int]) -> None:
     for design in designs:
         if design not in DESIGN_NAMES:
@@ -349,7 +387,7 @@ def build_queries(
     seed: int,
     groups: list[tuple[int, int, list[int], list[int]]] | None = None,
 ) -> dict[str, np.ndarray]:
-    """Concatenate the requested first-pass designs (0-4, in id order) into one query table."""
+    """Concatenate the requested first-pass designs (0-4 and 6, in id order) into one query table."""
     parts: list[dict[str, np.ndarray]] = []
     if groups is None and (1 in designs or 4 in designs):
         groups = build_cross_groups(clip, _clip_rng(seed, clip, 1))
@@ -366,6 +404,8 @@ def build_queries(
             parts.append(build_selfmatch_design(clip, groups or []))
         elif design == 5:
             raise ValueError("Design 5 is decoded in a second pass; use decode_designs().")
+        elif design == 6:
+            parts.append(build_frame_design(clip, _clip_rng(seed, clip, 6)))
         else:
             raise ValueError(f"Unknown design id {design}; expected one of {sorted(DESIGN_NAMES)}")
     if not parts:
@@ -425,7 +465,7 @@ def decode_designs(
     groups = build_cross_groups(clip, _clip_rng(seed, clip, 1)) if {1, 4} & set(designs) else None
     queries = build_queries(clip, [d for d in designs if d != 5], seed, groups=groups)
     pred = engine.decode(queries["q_u"], queries["q_v"], queries["q_ts"], queries["q_tt"], queries["q_tc"])
-    info: dict[str, Any] = {"decode_s": float(engine.last_decode_seconds)}
+    info: dict[str, Any] = {"decode_s": float(engine.last_decode_seconds), **getattr(engine, "last_decode_info", {})}
     if 5 in designs:
         swap, counts = build_swap_design(queries, pred["uv_2d"], groups or [])
         if swap["design"].shape[0]:
@@ -582,6 +622,12 @@ def main(argv: list[str] | None = None) -> int:
     clip_starts = _parse_int_list(args.clip_start)
     if args.model == "flow3r":
         default_name = f"flow3r_T{int(args.clip_len)}"
+    elif args.model in POINTMAP_ENGINES:
+        if not set(designs) <= POINTMAP_DESIGNS:
+            raise ValueError(f"--model {args.model} answers only designs {sorted(POINTMAP_DESIGNS)} (t_s == t_t); "
+                             f"got {designs}")
+        k = int(args.frames_per_pass)
+        default_name = f"{args.model}_T{int(args.clip_len)}" + (f"_k{k}" if k > 0 and args.model != "moge2" else "")
     elif args.fake_model_tiny:
         default_name = f"fake_tiny_T{int(args.clip_len)}"
     else:
@@ -604,6 +650,16 @@ def main(argv: list[str] | None = None) -> int:
             pair_chunk=int(args.pair_chunk),
         )
         model_ckpt = str(args.ckpt_path)
+    elif args.model in POINTMAP_ENGINES:
+        engine = make_engine(
+            args.model,
+            root=args.pointmap_root or default_root(args.model),
+            model_id=args.hf_id or None,
+            device=args.device,
+            amp=None if args.amp == "none" else args.amp,
+            frames_per_pass=int(args.frames_per_pass),
+        )
+        model_ckpt = str(engine.load_info.get("hf_id", ""))
     elif args.fake_model_tiny:
         engine = QueryEngine.tiny_random(
             args.model_config, clip_frames=int(args.clip_len), device=args.device, chunk_size=int(args.chunk_size), seed=int(args.seed)

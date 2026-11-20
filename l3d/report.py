@@ -12,7 +12,8 @@ import numpy as np
 from l3d.table import load_table
 
 SUBSETS = ("adt_mini", "po_mini", "pstudio_mini", "ds_mini")
-KNOWN_MODELS = {"OpenD4RT_48CLIP": "OpenD4RT 48CLIP", "flow3r": "flow3r"}  # dump run_name prefix -> report label
+KNOWN_MODELS = {"OpenD4RT_48CLIP": "OpenD4RT 48CLIP", "flow3r": "flow3r", "moge2": "MoGe-2", "pi3": "Pi3",
+                "vggt": "VGGT"}  # dump run_name prefix -> report label
 
 
 def model_label(dump: Path, override: str | None = None) -> str:

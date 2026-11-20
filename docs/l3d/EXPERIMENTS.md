@@ -93,6 +93,7 @@ Arrays not listed as optional are required. `M` queries, `N` tracks, `T` frames.
 | 3 | `static` | GT-static tracks (up to 256), `t_s` = first visible frame, every `t_t`, `t_c in {0, T // 2}` | static rigidity |
 | 4 | `selfmatch` | for each design-1 group `(n, t_t)`: anchor `t1` = `t_t` if it is a source, else the nearest source (earlier on ties); `t_s = t1` with GT pixel, `t_t = t_c = t2` for the group's sources, so `p_uv` gives the model's own `u2 = uv_hat(u1, t1, t2, t2)`; duplicate `(n, t1, t2)` rows dropped | parents of design 5 |
 | 5 | `swap` | second decode pass: for each design-1 group `(n, t3)` with anchor `t1`, every source `t2 != t1` and every group camera `c`: `t_s = t2`, `t_t = t3`, `t_c = c`, source pixel = the parent design-4 `p_uv` of `(n, t1, t2)` clipped to `[0, 1]` (`q_parent`); rows whose parent `p_uv` is non-finite are dropped. `g_xyz` is track `n`'s GT, as if `u2` were right | source swap with model correspondences: `|P_5 - P_1(n, t1, t3, c)|` vs the GT-`u2` control `|P_1(n, t2, t3, c) - P_1(n, t1, t3, c)|`; `l3d.table.source_swap_rows` returns the row triples |
+| 6 | `frame` | one frame at a time: for every frame `t`, up to 512 tracks valid at `t` (seeded random), GT pixel, `t_s = t_t = t`, `t_c in {t, 0}` (one row at `t = 0`). Needs no correspondence across time, so per-frame point-map models (MoGe-2, Pi3, VGGT: `l3d/pointmap_engine.py`) answer it too | the frame study: `scripts/l3d/run_frame_eval.py` (per-frame error, scale drift, world consistency) |
 
 ## 5. Results layout
 
