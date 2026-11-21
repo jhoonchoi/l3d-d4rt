@@ -18,7 +18,7 @@ mkdir -p third_party
 clone moge https://github.com/microsoft/MoGe 74fbce0
 clone pi3 https://github.com/yyfz/Pi3 a65e87e
 clone vggt https://github.com/facebookresearch/vggt a288dd0
-python -m pip install --quiet "utils3d_moge @ git+https://github.com/EasternJournalist/utils3d-moge.git@62f09d58509485564e24d5d9f6aac9ee9ebc0c37" einops
+python -m pip install --quiet "utils3d_moge @ git+https://github.com/EasternJournalist/utils3d-moge.git@62f09d58509485564e24d5d9f6aac9ee9ebc0c37" einops safetensors
 
 if [ "${SKIP_CKPT:-0}" != "1" ]; then
   python - <<'PY'

@@ -111,6 +111,8 @@ def summarize(res: dict[str, Any], margin: float) -> dict[str, Any]:
             for split in fe.SPLITS:
                 for metric in (*SPLIT_METRICS, "world"):
                     d[f"{metric}|{split}"] = _nanmean(values(res, n, s, metric, split))
+                v = values(res, n, s, PRIMARY, split)
+                d[f"{PRIMARY}_median|{split}"] = float(np.nanmedian(v)) if np.isfinite(v).any() else float("nan")
             for metric in CLIP_METRICS:
                 d[metric] = _nanmean(values(res, n, s, metric, None))
         for a, b in combinations(names, 2):
@@ -142,6 +144,8 @@ def report(res: dict[str, Any], summary: dict[str, Any], margin: float) -> str:
     L.append("Clips per subset: " + ", ".join(f"`{s}` {summary['means'][s][names[0]]['clips']}" for s in subsets) + ".")
     L.append("")
     table("Primary: EPE / median depth, per-clip scale", PRIMARY, ("all", "static", "moving"))
+    table("Robustness: median over clips of the primary metric (the tables above average over clips)",
+          f"{PRIMARY}_median", ("all", "static", "moving"))
     table("EPE / median depth, per-frame scale", "epe_frame", ("all", "static", "moving"))
     table("APD (WorldTrack thresholds), per-clip scale", "apd_clip", ("all", "static", "moving"))
     table("Depth AbsRel, per-clip scale", "absrel_clip", ("all", "moving"))
