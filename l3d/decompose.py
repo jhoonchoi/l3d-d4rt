@@ -140,7 +140,7 @@ def group_tracks(
     ``"knn"``: dynamic tracks split into local patches of about ``k`` points (seeds by
     farthest-point sampling at each track's first finite position, nearest-seed
     assignment), for non-rigid bodies such as people. ``ref_depth`` defaults to the median
-    finite ``|z|`` of the trajectories (world = camera of clip frame 0); :func:`from_table`
+    finite ``|z|`` of the trajectories (world = camera of clip frame 0); :func:`table_groups`
     passes :func:`reference_depth` instead.
     """
     traj = np.asarray(gt_world_traj, dtype=np.float64)
@@ -184,6 +184,17 @@ def group_tracks(
     remap = {int(u): i + 1 for i, u in enumerate(uniq)}
     labels[labels > 0] = [remap[int(v)] for v in labels[labels > 0]]
     return labels
+
+
+def table_groups(d: dict[str, Any], mode: str = "rigid", **group_kwargs: Any) -> np.ndarray:
+    """:func:`group_tracks` of a table's GT tracks (``[N]``), cut at ``rel_thresh *``
+    :func:`reference_depth` unless ``ref_depth`` is given (group_tracks' own default if
+    the clip has no GT in front of the camera)."""
+    traj = world_trajectories(d["gt_xyz_cam"], np.asarray(d["T_w2c_gt"], dtype=np.float64))
+    ref_depth = reference_depth(d["gt_xyz_cam"])
+    if np.isfinite(ref_depth):
+        group_kwargs.setdefault("ref_depth", ref_depth)
+    return group_tracks(traj, d["is_static"], mode=mode, **group_kwargs)
 
 
 # --------------------------------------------------------------------------------------
@@ -377,11 +388,7 @@ def from_table(
     with np.errstate(invalid="ignore", divide="ignore"):
         e_grid = np.where(cnt > 0, e_grid / cnt, np.nan)
 
-    traj = world_trajectories(d["gt_xyz_cam"], T_w2c)
-    ref_depth = reference_depth(d["gt_xyz_cam"])
-    if np.isfinite(ref_depth):  # else group_tracks' own default
-        group_kwargs.setdefault("ref_depth", ref_depth)
-    labels = group_tracks(traj, d["is_static"], mode=group_mode, **group_kwargs)
+    labels = table_groups(d, mode=group_mode, **group_kwargs)
     split = offset_jitter_split(e_grid, labels, weighting=weighting)
 
     sq = err["sq_err"]

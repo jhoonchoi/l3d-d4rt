@@ -9,6 +9,7 @@ from l3d import decompose as dec
 from l3d import geometry as geo
 from l3d import sensitivity as sens
 from l3d import table
+from tests.l3d.helpers import pad_behind_camera, signed_median_z
 
 
 def _small_scene(seed: int = 0) -> sens.Scene:
@@ -161,23 +162,14 @@ def test_from_table_groups_rigid_objects_when_most_gt_is_behind_camera() -> None
     d = sens.synthetic_table(scene, sens.VirtualDecoder(scene, sens.Injection("nonrigid", "T", 0.05), seed=5))
     base = dec.from_table(d)
 
-    rng = np.random.default_rng(5)
-    n_behind = 3 * scene.N  # static, never visible, behind the camera in every frame
-    Xw = np.c_[rng.uniform(-2, 2, n_behind), rng.uniform(-1, 1, n_behind), rng.uniform(-6, -3, n_behind)]
-    Xc = geo.apply_transform(scene.T_w2c[:, None], np.broadcast_to(Xw, (scene.T,) + Xw.shape))
-    assert (Xc[..., 2] < 0).all()
-    aug = dict(d)
-    aug["gt_xyz_cam"] = np.concatenate([d["gt_xyz_cam"], Xc.astype(np.float32)], axis=1)
-    aug["gt_uv"] = np.concatenate([d["gt_uv"], np.full(Xc.shape[:2] + (2,), np.nan, np.float32)], axis=1)
-    aug["gt_vis"] = np.concatenate([d["gt_vis"], np.zeros(Xc.shape[:2], dtype=bool)], axis=1)
-    aug["is_static"] = np.r_[d["is_static"], np.ones(n_behind, dtype=bool)]
-    z = aug["gt_xyz_cam"][..., 2].astype(np.float64)
-    signed = float(np.median(z[np.isfinite(z)]))
+    aug = pad_behind_camera(d, 3 * scene.N, seed=5)
+    signed = signed_median_z(aug)
     assert signed < 0
     assert dec.reference_depth(aug["gt_xyz_cam"]) == pytest.approx(dec.reference_depth(d["gt_xyz_cam"]))
     assert dec.reference_depth(aug["gt_xyz_cam"]) > 2.0
 
     out = dec.from_table(aug)
+    np.testing.assert_array_equal(dec.table_groups(aug), out["labels"])  # run_gauge's groups
     labels = out["labels"][: scene.N]
     np.testing.assert_array_equal(labels, base["labels"])
     assert (labels[scene.is_static] == 0).all()

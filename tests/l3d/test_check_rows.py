@@ -10,6 +10,7 @@ from l3d import detection as det
 from l3d import geometry as geo
 from l3d import sensitivity as sens
 from l3d.decompose import table_scale
+from tests.l3d.helpers import pad_behind_camera, signed_median_z
 
 SMALL = dict(T=12, n_static=120, n_objects=2, n_per_object=40, occlusion_prob=0.2)
 MAX_TRACKS = 32
@@ -54,6 +55,25 @@ def test_clean_decoder_recovers_poses(scene: sens.Scene) -> None:
         assert np.max(pb["methods"][m]["trans_rel"]) < 1e-3, m
     assert pb["trajectory"]["umeyama"]["ate_rel"] < 1e-3
     assert np.max(pb["pairs"]["cs_residual"]) < TOL
+
+
+def test_pose_errors_use_positive_depth_when_most_gt_is_behind_camera(scene: sens.Scene) -> None:
+    # Out-of-view GT entries behind the camera must not flip or shrink the translation
+    # normaliser (the signed median z is negative here).
+    d, err = _rows(scene, sens.Injection("gauge", "C"))
+    base = cr.pose_baselines(d, err)
+    aug = pad_behind_camera(d, 3 * scene.N, seed=3)
+    assert signed_median_z(aug) < 0
+    pb = cr.pose_baselines(aug, cr.row_errors(aug, table_scale(aug)))
+    assert pb["ref_depth"] == pytest.approx(base["ref_depth"]) and pb["ref_depth"] > 2.0
+    np.testing.assert_allclose(pb["pairs"]["gt_trans_rel"], base["pairs"]["gt_trans_rel"])
+    assert (pb["pairs"]["gt_trans_rel"] > 0).all()
+    for m in cr.POSE_METHODS:
+        np.testing.assert_allclose(pb["methods"][m]["trans_rel"], base["methods"][m]["trans_rel"])
+        assert np.median(pb["methods"][m]["trans_rel"]) > 0, m
+    assert set(pb["trajectory"]) == set(cr.POSE_METHODS)  # the moving-camera guard still passes
+    for m in cr.POSE_METHODS:
+        assert pb["trajectory"][m]["ate_rel"] == pytest.approx(base["trajectory"][m]["ate_rel"]), m
 
 
 def test_checks_see_their_injected_component(scene: sens.Scene) -> None:
