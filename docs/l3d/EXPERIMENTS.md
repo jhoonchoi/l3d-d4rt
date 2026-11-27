@@ -25,6 +25,7 @@ scipy, pytest, modal, huggingface_hub, gdown). Run tests with
 | T0 | Part B T0: training-free optimization of the outputs with each loss check (source swap, camera swap, ray center) plus a proximity term, against B0 / B0-C at matched k (Gate 2); B0 estimator and partner-set ablations | CPU, on dumped tables | `l3d/t0.py`, `scripts/l3d/run_t0.py`; result `results/l3d/t0/` |
 | A3c | RQ2: each check residual combined with the native confidence (rank average, cross-validated logistic), partial Spearman given confidence | CPU, on dumped tables | `scripts/l3d/run_a3_combined.py`; result `results/l3d/a3_combined/` |
 | A4r | RQ3's pose prediction at test time: `T*` refitted with outlier rejection (trim, IRLS, exp(conf) weights) vs an oracle trim by GT error | CPU, on dumped tables | `l3d/pose_robust.py`, `scripts/l3d/run_a4_robust.py`; result `results/l3d/a4_robust/` |
+| TTT | RQ3 with the check as a loss: per-clip test-time fine-tuning of the decoder with camera swap (the check that passed Gate 1), and a GT-pose oracle (section 6) | GPU | `l3d/ttt.py`, `scripts/l3d/dump_queries.py --ttt-*`, `scripts/l3d/run_ttt.sh`, `scripts/l3d/run_ttt_compare.py`, `scripts/l3d/ttt_per_clip.py`; result `results/l3d/ttt/` (dev: `results/l3d/ttt_dev/`) |
 
 ## 2. Conventions
 
@@ -130,3 +131,128 @@ Arrays not listed as optional are required. `M` queries, `N` tracks, `T` frames.
   to SO(3) (`l3d.geometry.rigidify`, used by `relative_pose`).
 - Large artifacts (decoded tables, cached memory, logs) stay off git:
   `output/l3d/...` locally, or the remote volume/bucket.
+
+## 6. Test-time fine-tuning (TTT)
+
+Scope: the smallest experiment that uses a check as a loss (RQ3). The proposal's E1-E5 train on PointOdyssey and
+Dynamic Replica; TTT adapts the decoder on each test clip instead, with no labels and no training data, so it tests
+the same question: does using the check as a loss reduce the error component it sees, and does that reach the total?
+
+- **Per clip** (`l3d/ttt.py`, `dump_queries.py --ttt-loss ...`): encode once (frozen encoder, cached memory). Then run
+  `steps` Adam steps on the decoder-side weights (`decoder`: query embedder + decoder + heads; `norm`: the decoder's
+  LayerNorm affine parameters only). Decode the designs with the adapted weights, then restore the released weights
+  exactly before the next clip. Dropout is off. Training and decoding are fp32, like the baseline dump. Adam uses a
+  linear learning-rate warmup over 20 steps.
+- **Loss** `L = lam_cs * L_cs + lam_distill * L_distill`, on fresh random queries (never the design queries):
+  - `L_cs` is the camera swap of section 2 / `l3d.checks.camera_swap`. Per step, 8 pairs `(t, c)` (`c != t`, uniform)
+    with 192 uniform random pixels of frame `t`, decoded in camera `t` and in camera `c`. `T*` is the SE(3) Umeyama fit
+    of the detached outputs, held fixed (no gradient). The residual is `r = |T* P_t - P_c| / zbar` (`zbar` detached),
+    under a Huber penalty with scale `delta` = the unadapted model's median `r` on the clip's schedule (label-free),
+    divided by `delta^2`.
+  - `L_distill`: every output of the step (the pair queries plus 1024 random queries with `t_c` in {`t_t`, 0, uniform})
+    stays near the unadapted model's. The 3D term is `(|P - P0| / |z0| / delta)^2` and the 2D term is the uv drift in
+    pixels of the 256x256 input, squared. This is the collapse control: the teacher is the released model, decoded
+    once over the whole schedule before training.
+  - **Oracle** `--ttt-loss gt_pose`, which is NOT label-free: `T*` is replaced by the GT relative pose, with its
+    translation divided by the clip's GT scale (the upstream median scale of the unadapted self-frame outputs at GT
+    pixels). It can see the rigid gauge that the label-free fit absorbs (section 4 of the proposal; A1: 73-98% of the
+    camera-frame error on adt / po / pstudio).
+  - A probe batch from the same schedule is never trained on. It records the label-free residual before and after,
+    the median depth ratio to the teacher (collapse monitor) and the drift (manifest `ttt_probe_*`).
+- **Clips and split**: adt, po and ds (GT poses; pstudio has a fixed camera), clip `[0, 48)`, designs 0-2, the same
+  seed as the baseline dump, so the queries match. `--split dev` keeps every 5th sequence by sorted name (10 per
+  subset), and `--split test` keeps the other 40. Settings are chosen on dev only; results are reported on test.
+- **Settings probe** (2026-11-24; two dev clips, `po_mini/cab_e_3rd_1` and `ds_mini/01f258-3_obj_source_left_6`, so
+  no test clip is involved). The first plan was bf16 training at lr 1e-5 to 1e-4; at lr 3e-5 it lowered that po
+  clip's camera-0 APD from 0.786 to 0.730.
+  - **bf16** starts at 2-3x the camera-swap loss of fp32, because bf16 rounding (~0.4% relative) is larger than the
+    residual (~0.12% of depth). Training is therefore fp32.
+  - **fp32 at lr 1e-5** still overshoots: the loss spikes for about 20 steps, and APD drops by 0.004-0.015.
+  - **lr 3e-6 with `lam_distill` 0.1** cuts the probe residual by about 40% on both clips, with EPE -1.5% (po) and
+    -2.5% (ds).
+  - **`norm` at lr 1e-4** barely moves.
+  - These results set the dev grid below and the 20-step warmup.
+- **Dev sweep** (`scripts/l3d/run_ttt.sh`, po + ds dev, `decoder`, 100 steps unless noted):
+  - `zero`: 0 steps, which must reproduce the baseline.
+  - lr 3e-6 with `lam_distill` 0.1.
+  - lr 1e-6 with `lam_distill` 0.1.
+  - lr 3e-6 with `lam_distill` 0.03.
+  - lr 3e-6 with `lam_distill` 0.1, at 200 steps.
+- **Selection rule** (fixed before the dev sweep): the camera-swap config with the largest pooled reduction of the
+  non-rigid camera-frame error (camera swap's target) on po + ds dev, among the configs whose dev camera-0 APD drops
+  by at most 0.005 on every subset. That config and the `gt_pose` oracle with the same settings then run on test
+  (adt, po, ds).
+- **Dev result** (2026-11-26, `results/l3d/ttt_dev/ttt.md`; 10 po + 10 ds dev clips):
+  - `zero` reproduces the baseline exactly on every measure.
+  - Pooled po + ds change of the non-rigid camera-frame error, with 95% CIs over clips:
+
+    | Config | Non-rigid error | Worst APD change |
+    | --- | ---: | ---: |
+    | lr 3e-6, `lam_distill` 0.1 | -9.3% [-14.9, -2.1] | -0.003 (ds) |
+    | lr 1e-6, `lam_distill` 0.1 | -9.1% [-12.2, -5.9] | -0.001 (po) |
+    | lr 3e-6, `lam_distill` 0.03 | **-13.8% [-19.8, -6.7]** | -0.003 (ds) |
+    | lr 3e-6, `lam_distill` 0.1, 200 steps | -3.2% [-8.4, +0.2] | -0.002 (po) |
+
+  - Every config is within the APD limit, so the rule selects **lr 3e-6, `lam_distill` 0.03, 100 steps**. The test
+    runs are `cs_lr3e-6_d0.03` and `gt_lr3e-6_d0.03`.
+  - Dev observations (not the test result):
+    - The label-free camera-swap residual drops by 28-38% in every config, but the non-rigid error drops by only
+      3-15%. At 200 steps the residual drops as much as at 100 (-37%), but the non-rigid error drops much less, so
+      the check and its target come apart as training goes on.
+    - The selected config raises the ds Umeyama translation error by 22% [+8, +39] and the ds gauge by 5% [-1, +11].
+- **Comparison** (`scripts/l3d/run_ttt_compare.py`): paired per clip against the baseline dump, with 95% CIs from
+  resampling clips. Both tables are cut to designs 0-2 first. (The baseline dump also has designs 3-5. The first dev
+  comparison left them in, which shifted the clip scale and the self-frame pool by up to 1.4% per clip on ds.) The
+  measures are:
+  - upstream APD / EPE in camera 0 and in each frame's own camera;
+  - A1 self-frame error, and the camera-frame error split into gauge and non-rigid parts;
+  - A4 Umeyama pose error and the camera-swap residual;
+  - the A3 T / S / C parts of the design-1 3D error.
+- **Prediction (RQ3)**: label-free TTT lowers the camera-swap residual and the non-rigid camera-frame error on po and
+  ds. It leaves the gauge, the pose error and the shared T part about unchanged, so the total error and APD barely
+  move; on adt, whose camera-frame error is 98% gauge, nothing changes. The oracle lowers the gauge and the pose
+  error, which shows that the limit is what the check can see, not the optimization.
+- **Test result** (2026-11-27; 40 test clips each of adt, po and ds; `results/l3d/ttt/ttt.md` pooled with CIs,
+  `results/l3d/ttt/per_clip.md` per clip):
+  - The table gives the median per-clip change (APD: difference; errors: relative), with the share of clips that
+    got better in brackets:
+
+    | Measure | Camera swap (label-free): adt / po / ds | GT-pose oracle: adt / po / ds |
+    | --- | --- | --- |
+    | camera-swap residual | -46% / -40% / -36% (100% / 100% / 100%) | -32% / -31% / -35% (95% / 92% / 100%) |
+    | camera-frame, non-rigid | -34% / -14% / -10% (98% / 85% / 72%) | -31% / -15% / -14% (92% / 80% / 88%) |
+    | camera-frame, gauge | +2% / +2% / +2% (32% / 35% / 40%) | -70% / -66% / -69% (98% / 100% / 100%) |
+    | pose error, rotation | +3% / +2% / -1% (40% / 42% / 52%) | -57% / -63% / -73% (100% / 100% / 100%) |
+    | pose error, translation | +6% / +12% / +20% (35% / 18% / 12%) | -65% / -63% / -67% (98% / 100% / 100%) |
+    | 3D error, C part | +8% / -1% / -14% (38% / 52% / 78%) | -85% / -80% / -68% (95% / 100% / 100%) |
+    | 3D error, T part | -0.4% / +0.2% / -0.4% | +1.2% / -0.7% / -0.6% |
+    | 3D error, total (design 1) | +0.1% / +0.1% / -0.6% | -1.6% / -3.1% / -1.0% (68% / 72% / 72%) |
+    | APD, camera 0 | -0.0002 / +0.0005 / -0.0010 | +0.0003 / +0.0009 / -0.0003 |
+
+  - **Label-free camera swap** does what the check can see, on all three subsets: the residual drops on every
+    clip, and the non-rigid error drops on most clips. It cannot see the gauge, and the gauge and the implied pose get
+    slightly worse: translation error rises on 65-88% of clips, and the pooled ds rise is +24% [+16, +33]. Tracking
+    does not move: pooled camera-0 APD is +0.0006 / +0.0009 / -0.0004, with every CI including 0.
+  - **The GT-pose oracle** removes about two-thirds of the gauge and the pose error, and 68-85% of the C part, on
+    nearly every clip. Even so, the median clip's 3D error drops by only 1-3%, and its camera-0 APD by less than
+    0.001, because the shared T part is 84-94% of the 3D error (A3). The pooled camera-0 APD gain is +0.022
+    [+0.005, +0.046] on adt and +0.006 [+0.002, +0.012] on po, with none on ds. It comes from a minority of clips:
+    8 of 39 on adt and 10 of 40 on po gain more than 0.01. Those are the clips with the largest baseline gauge
+    (Spearman of gain vs baseline gauge RMS: +0.49 on adt, p = 0.001; +0.38 on po, p = 0.02; -0.12 on ds).
+    One adt clip (`decoration_skeleton_seq139_8`) has no finite camera-0 APD and is left out of the APD numbers.
+  - **Against the prediction**:
+    - The camera-swap residual, non-rigid error, T part and APD behave as predicted, and so does the oracle's gauge
+      and pose.
+    - The label-free gauge and pose were predicted to stay about unchanged. Instead they get worse, most clearly in
+      translation.
+    - On adt the non-rigid part also drops, but it is about 2% of the camera-frame error there, so the total does
+      not change.
+  - **Caveats**:
+    - On adt, two test clips (`Apartment_release_decoration_seq131_5`, `_seq138_8`) dominate every pooled
+      camera-frame number (one clip has 50-99% of the pooled change). On those clips the model puts up to 36% of the
+      self-frame queries behind the camera, so some `(t, c)` pairs have a mean mapped depth near 0. A1 divides by that
+      depth, which gives RMS values around 1e11. The medians above are not affected. The A1 gauge share itself is
+      robust to this: adt is 0.979 as published, 0.980 without pairs whose mean depth is below 0.1x the clip depth,
+      and 0.981 when dividing by mean distance instead of depth. The per-clip median gauge share is lower (adt 0.90,
+      po 0.58, ds 0.43) than the pooled one.
+    - One setting, 100 steps, and one clip window. Selection used the dev non-rigid error only.
