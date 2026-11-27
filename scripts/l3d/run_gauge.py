@@ -29,7 +29,7 @@ if str(REPO) not in sys.path:
 
 from l3d import check_rows as cr  # noqa: E402
 from l3d import gauge  # noqa: E402
-from l3d.decompose import group_tracks, table_scale, world_trajectories  # noqa: E402
+from l3d.decompose import table_groups, table_scale  # noqa: E402
 from l3d.report import SUBSETS, fmt, iter_clips, jsonable, model_label  # noqa: E402
 from l3d.table import select  # noqa: E402
 
@@ -61,10 +61,7 @@ def clip_metrics(d: dict[str, Any], seed: int) -> dict[str, Any]:
     w = world_arrays(d, err["P"])
     if w["tracks"].size == 0:
         return {}
-    T_w2c = d["T_w2c_gt"]
-    z = np.asarray(d["gt_xyz_cam"], dtype=np.float64)[..., 2]
-    labels = group_tracks(world_trajectories(d["gt_xyz_cam"], T_w2c), d["is_static"], mode="rigid",
-                          ref_depth=float(np.median(z[np.isfinite(z)])))[w["tracks"]]
+    labels = table_groups(d, mode="rigid")[w["tracks"]]  # the A1 motion groups
     pb = cr.pose_baselines(d, err)
     centers = pb["poses_to_0"]["umeyama"][:, :3, 3]
     P, Q, known = w["P"], w["Q"], w["known"]

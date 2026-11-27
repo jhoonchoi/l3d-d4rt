@@ -14,14 +14,14 @@ Caveat: the proposal asks for (iv) on training data; these are eval clips.
 | source swap | `po_mini` | **pass** | 0.499 (**pass**) | 0.347 (**pass**) | 0.18 (fail) | no |
 | source swap | `pstudio_mini` | **pass** | 0.490 (**pass**) | 0.185 (fail) | 0.30 (**pass**) | no |
 | source swap | `ds_mini` | **pass** | 0.511 (**pass**) | 0.116 (fail) | 0.20 (fail) | no |
-| camera swap | `adt_mini` | **pass** | 0.903 (**pass**) | 0.021 (fail) | 0.22 (**pass**) | no |
-| camera swap | `po_mini` | **pass** | 0.910 (**pass**) | 0.273 (**pass**) | 0.32 (**pass**) | **yes** |
+| camera swap | `adt_mini` | **pass** | 0.903 (**pass**) | 0.021 (fail) | 0.25 (**pass**) | no |
+| camera swap | `po_mini` | **pass** | 0.910 (**pass**) | 0.273 (**pass**) | 0.29 (**pass**) | **yes** |
 | camera swap | `pstudio_mini` | **pass** | 0.823 (**pass**) | 0.125 (fail) | 0.24 (**pass**) | no |
-| camera swap | `ds_mini` | **pass** | 0.904 (**pass**) | 0.678 (**pass**) | 0.78 (**pass**) | **yes** |
-| ray center | `adt_mini` | **pass** | 0.136 (fail) | 0.196 (fail) | 0.44 (**pass**) | no |
-| ray center | `po_mini` | **pass** | 0.052 (fail) | 0.072 (fail) | 0.61 (**pass**) | no |
+| camera swap | `ds_mini` | **pass** | 0.904 (**pass**) | 0.678 (**pass**) | 0.79 (**pass**) | **yes** |
+| ray center | `adt_mini` | **pass** | 0.136 (fail) | 0.196 (fail) | 0.50 (**pass**) | no |
+| ray center | `po_mini` | **pass** | 0.052 (fail) | 0.072 (fail) | 0.56 (**pass**) | no |
 | ray center | `pstudio_mini` | **pass** | 0.096 (fail) | 0.337 (**pass**) | 0.64 (**pass**) | no |
-| ray center | `ds_mini` | **pass** | 0.337 (**pass**) | 0.158 (fail) | 1.79 (**pass**) | no |
+| ray center | `ds_mini` | **pass** | 0.337 (**pass**) | 0.158 (fail) | 1.80 (**pass**) | no |
 
 ## Threshold sensitivity
 
@@ -52,10 +52,10 @@ A2 misses (cells Table 1 marks Yes where the check did not respond):
 
 | Subset | Disagreement (1 - T) of 3D error | Depth offset share of depth error |
 | --- | ---: | ---: |
-| `adt_mini` | 0.060 | 0.440 |
-| `po_mini` | 0.160 | 0.104 |
+| `adt_mini` | 0.060 | 0.438 |
+| `po_mini` | 0.160 | 0.103 |
 | `pstudio_mini` | 0.249 | 0.653 |
-| `ds_mini` | 0.096 | 0.166 |
+| `ds_mini` | 0.096 | 0.165 |
 
 RQ1 asks whether disagreement is >= 20%; the proposal expects the "invisible" story for depth where
 the offset share is >= 50%.

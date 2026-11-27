@@ -1,9 +1,10 @@
 {
  "args": {
-  "dump": "/Users/aliciayang/l3d-d4rt/output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48",
+  "dump": "/Users/aliciayang/l3d-d4rt/.claude/worktrees/modest-tu-bcd8bb/output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48",
+  "model_label": "None",
   "subsets": "adt_mini,po_mini,pstudio_mini,ds_mini",
   "limit": "0",
-  "out": "/Users/aliciayang/l3d-d4rt/results/l3d/a1_decompose"
+  "out": "/Users/aliciayang/l3d-d4rt/.claude/worktrees/modest-tu-bcd8bb/results/l3d/a1_decompose"
  },
  "per_subset": {
   "adt_mini": {
@@ -15,9 +16,9 @@
    "e_d_mean_median_clip": -0.013784404985145568,
    "px_median_median_clip": 16.018608996041785,
    "depth_shares": {
-    "offset": 0.4397750725136751,
-    "jitter": 0.224810616333737,
-    "residual": 0.3354143111525881
+    "offset": 0.43776619305968384,
+    "jitter": 0.2248098418019953,
+    "residual": 0.33742396513832085
    },
    "camera_nonrigid_share": 0.021202516755433543,
    "camera_gauge_share": 0.9787974832445665,
@@ -39,9 +40,9 @@
    "e_d_mean_median_clip": -0.0004698419974007667,
    "px_median_median_clip": 14.053195217220589,
    "depth_shares": {
-    "offset": 0.10392593104322705,
-    "jitter": 0.02682906137457628,
-    "residual": 0.8692450075821968
+    "offset": 0.10254684134667402,
+    "jitter": 0.025485320126854918,
+    "residual": 0.8719678385264712
    },
    "camera_nonrigid_share": 0.27263582916318546,
    "camera_gauge_share": 0.7273641708368146,
@@ -87,9 +88,9 @@
    "e_d_mean_median_clip": 0.004566518961080461,
    "px_median_median_clip": 4.967463326021125,
    "depth_shares": {
-    "offset": 0.1660989379467982,
-    "jitter": 0.01002368969411656,
-    "residual": 0.8238773723590853
+    "offset": 0.16491255631526572,
+    "jitter": 0.009902855080510307,
+    "residual": 0.8251845886042241
    },
    "camera_nonrigid_share": 0.6778991950573338,
    "camera_gauge_share": 0.32210080494266624,
@@ -390,7 +391,7 @@
     "sequence": "Apartment_release_clean_seq143_2",
     "file": "adt_mini/Apartment_release_clean_seq143_2__c0.npz",
     "scale": 0.7931881238201726,
-    "n_groups": 67,
+    "n_groups": 2,
     "self": {
      "n": 3264,
      "sq_mean": 0.07270734896343145,
@@ -403,9 +404,9 @@
      "px_mean": 127.23237190230437
     },
     "depth_shares": {
-     "offset": 0.916026595300909,
-     "jitter": 0.006413590215331935,
-     "residual": 0.07755981448375905
+     "offset": 0.3037454234963499,
+     "jitter": 0.006177522689503824,
+     "residual": 0.6900770538141463
     },
     "depth_ms_total": 0.06686566310542966,
     "camera_nonrigid_share": 0.1815615435444437,
@@ -1764,7 +1765,7 @@
     "sequence": "dancingroom1_3rd1_23",
     "file": "po_mini/dancingroom1_3rd1_23__c0.npz",
     "scale": 0.970745309692429,
-    "n_groups": 5,
+    "n_groups": 4,
     "self": {
      "n": 44304,
      "sq_mean": 0.2072871555379965,
@@ -1777,9 +1778,9 @@
      "px_mean": 22.36532344641293
     },
     "depth_shares": {
-     "offset": 0.07035519275527602,
-     "jitter": 0.03133246504426429,
-     "residual": 0.8983123422004597
+     "offset": 0.06933298296603509,
+     "jitter": 0.030752601263727666,
+     "residual": 0.899914415770237
     },
     "depth_ms_total": 0.011672839635071085,
     "camera_nonrigid_share": 0.24360871781636181,
@@ -1876,7 +1877,7 @@
     "sequence": "dancingroom1_3rd2_17",
     "file": "po_mini/dancingroom1_3rd2_17__c0.npz",
     "scale": 1.1664808867538043,
-    "n_groups": 14,
+    "n_groups": 12,
     "self": {
      "n": 69792,
      "sq_mean": 0.39893528580426574,
@@ -1889,9 +1890,9 @@
      "px_mean": 52.76038709786157
     },
     "depth_shares": {
-     "offset": 0.12202853439342162,
-     "jitter": 0.18711410618297208,
-     "residual": 0.6908573594236063
+     "offset": 0.12160932137002414,
+     "jitter": 0.1683261724368264,
+     "residual": 0.7100645061931494
     },
     "depth_ms_total": 0.02171760987253967,
     "camera_nonrigid_share": 0.19326441811479275,
@@ -1904,7 +1905,7 @@
     "sequence": "dancingroom1_3rd2_20",
     "file": "po_mini/dancingroom1_3rd2_20__c0.npz",
     "scale": 1.236241970741167,
-    "n_groups": 12,
+    "n_groups": 11,
     "self": {
      "n": 58224,
      "sq_mean": 0.39251347533486497,
@@ -1917,9 +1918,9 @@
      "px_mean": 25.14477690357572
     },
     "depth_shares": {
-     "offset": 0.1648039557208075,
-     "jitter": 0.09792890698031374,
-     "residual": 0.7372671372988792
+     "offset": 0.16479474342293055,
+     "jitter": 0.09786791000190397,
+     "residual": 0.7373373465751657
     },
     "depth_ms_total": 0.00990036529732352,
     "camera_nonrigid_share": 0.10192471283368512,
@@ -1988,7 +1989,7 @@
     "sequence": "dancingroom1_3rd2_5",
     "file": "po_mini/dancingroom1_3rd2_5__c0.npz",
     "scale": 1.1275006733352004,
-    "n_groups": 9,
+    "n_groups": 7,
     "self": {
      "n": 56640,
      "sq_mean": 0.23085361304835042,
@@ -2001,9 +2002,9 @@
      "px_mean": 34.80454029513974
     },
     "depth_shares": {
-     "offset": 0.22994792155142094,
-     "jitter": 0.02559180918412998,
-     "residual": 0.7444602692644491
+     "offset": 0.22924948282959842,
+     "jitter": 0.025557501564894728,
+     "residual": 0.7451930156055068
     },
     "depth_ms_total": 0.00506028308692616,
     "camera_nonrigid_share": 0.20315272555052383,
@@ -2408,7 +2409,7 @@
     "sequence": "egobody_egocentric_1",
     "file": "po_mini/egobody_egocentric_1__c0.npz",
     "scale": 0.5903244110150974,
-    "n_groups": 5,
+    "n_groups": 3,
     "self": {
      "n": 22752,
      "sq_mean": 0.10095582781280624,
@@ -2421,9 +2422,9 @@
      "px_mean": 59.24184198185511
     },
     "depth_shares": {
-     "offset": 0.403395732433265,
-     "jitter": 0.039217817771535934,
-     "residual": 0.5573864497951994
+     "offset": 0.40252987423245223,
+     "jitter": 0.03604466911783208,
+     "residual": 0.5614254566497161
     },
     "depth_ms_total": 0.01184361217226102,
     "camera_nonrigid_share": 0.678354324976136,
@@ -2436,7 +2437,7 @@
     "sequence": "egobody_egocentric_4",
     "file": "po_mini/egobody_egocentric_4__c0.npz",
     "scale": 0.6218862187192493,
-    "n_groups": 4,
+    "n_groups": 3,
     "self": {
      "n": 29760,
      "sq_mean": 0.060345037380702855,
@@ -2449,9 +2450,9 @@
      "px_mean": 31.232785963125178
     },
     "depth_shares": {
-     "offset": 0.4318363222400035,
-     "jitter": 0.021164944217588896,
-     "residual": 0.5469987335424071
+     "offset": 0.43169331303075914,
+     "jitter": 0.019694999095082454,
+     "residual": 0.548611687874158
     },
     "depth_ms_total": 0.0029838249475091397,
     "camera_nonrigid_share": 0.08955602731542588,
@@ -2464,7 +2465,7 @@
     "sequence": "egobody_egocentric_7",
     "file": "po_mini/egobody_egocentric_7__c0.npz",
     "scale": 0.6759174658371923,
-    "n_groups": 6,
+    "n_groups": 5,
     "self": {
      "n": 27168,
      "sq_mean": 0.0494233293441586,
@@ -2477,7 +2478,7 @@
      "px_mean": 34.21961123016118
     },
     "depth_shares": {
-     "offset": 0.2674143941005478,
+     "offset": 0.26741439410054774,
      "jitter": 0.05642083049746523,
      "residual": 0.6761647754019869
     },
@@ -2604,7 +2605,7 @@
     "sequence": "seminar_g110_0315_ego1_0",
     "file": "po_mini/seminar_g110_0315_ego1_0__c0.npz",
     "scale": 0.8167283788090196,
-    "n_groups": 10,
+    "n_groups": 5,
     "self": {
      "n": 16848,
      "sq_mean": 0.07506573496462214,
@@ -2632,7 +2633,7 @@
     "sequence": "seminar_g110_0315_ego1_12",
     "file": "po_mini/seminar_g110_0315_ego1_12__c0.npz",
     "scale": 0.7110247606389127,
-    "n_groups": 339,
+    "n_groups": 10,
     "self": {
      "n": 9936,
      "sq_mean": 0.24558200183784903,
@@ -2645,9 +2646,9 @@
      "px_mean": 24.197649769812344
     },
     "depth_shares": {
-     "offset": 0.17813561469963626,
-     "jitter": 0.049234245393949626,
-     "residual": 0.7726301399064138
+     "offset": 0.03865634626631409,
+     "jitter": 0.03461990700893503,
+     "residual": 0.9267237467247506
     },
     "depth_ms_total": 0.019320386311640646,
     "camera_nonrigid_share": 0.3468254334639709,
@@ -2716,7 +2717,7 @@
     "sequence": "seminar_g110_0315_ego1_18",
     "file": "po_mini/seminar_g110_0315_ego1_18__c0.npz",
     "scale": 0.8562013342422589,
-    "n_groups": 339,
+    "n_groups": 8,
     "self": {
      "n": 8304,
      "sq_mean": 0.04620293766620605,
@@ -2744,7 +2745,7 @@
     "sequence": "seminar_g110_0315_ego1_2",
     "file": "po_mini/seminar_g110_0315_ego1_2__c0.npz",
     "scale": 0.8084244588419262,
-    "n_groups": 339,
+    "n_groups": 3,
     "self": {
      "n": 17808,
      "sq_mean": 0.059035271535108215,
@@ -2757,9 +2758,9 @@
      "px_mean": 37.29118728036603
     },
     "depth_shares": {
-     "offset": 0.16661503063740998,
-     "jitter": 0.02301370823216379,
-     "residual": 0.8103712611304262
+     "offset": 0.06274915317512147,
+     "jitter": 0.019947930563655843,
+     "residual": 0.9173029162612226
     },
     "depth_ms_total": 0.002832267490269854,
     "camera_nonrigid_share": 0.033094616908355474,
@@ -2772,7 +2773,7 @@
     "sequence": "seminar_g110_0315_ego1_9",
     "file": "po_mini/seminar_g110_0315_ego1_9__c0.npz",
     "scale": 0.8104919775157194,
-    "n_groups": 5,
+    "n_groups": 4,
     "self": {
      "n": 92160,
      "sq_mean": 0.10159496477681043,
@@ -2785,7 +2786,7 @@
      "px_mean": 401.8609074503522
     },
     "depth_shares": {
-     "offset": 0.034285561618498384,
+     "offset": 0.03428556161849839,
      "jitter": 0.24775054063137117,
      "residual": 0.7179638977501305
     },
@@ -5240,7 +5241,7 @@
     "sequence": "ba3451-3_obj_source_left_0",
     "file": "ds_mini/ba3451-3_obj_source_left_0__c0.npz",
     "scale": 0.8377338069612646,
-    "n_groups": 5,
+    "n_groups": 4,
     "self": {
      "n": 52848,
      "sq_mean": 0.5631278099634692,
@@ -5253,9 +5254,9 @@
      "px_mean": 3772.304605705074
     },
     "depth_shares": {
-     "offset": 0.09595990768959393,
-     "jitter": 0.22106438450439556,
-     "residual": 0.6829757078060107
+     "offset": 0.043788456940988284,
+     "jitter": 0.2117445735620798,
+     "residual": 0.744466969496932
     },
     "depth_ms_total": 0.007392884868355886,
     "camera_nonrigid_share": 0.7460195571843072,
@@ -5268,7 +5269,7 @@
     "sequence": "ba3451-3_obj_source_left_1",
     "file": "ds_mini/ba3451-3_obj_source_left_1__c0.npz",
     "scale": 0.8328964435560207,
-    "n_groups": 5,
+    "n_groups": 4,
     "self": {
      "n": 52800,
      "sq_mean": 0.48620288074598883,
@@ -5281,9 +5282,9 @@
      "px_mean": 607.8380917948517
     },
     "depth_shares": {
-     "offset": 0.6923821543934613,
-     "jitter": 0.11221346763063256,
-     "residual": 0.1954043779759062
+     "offset": 0.689026952167562,
+     "jitter": 0.11206515905675456,
+     "residual": 0.19890788877568324
     },
     "depth_ms_total": 0.04067201567259314,
     "camera_nonrigid_share": 0.28240407392450295,
@@ -5324,7 +5325,7 @@
     "sequence": "ba3451-3_obj_source_left_6",
     "file": "ds_mini/ba3451-3_obj_source_left_6__c0.npz",
     "scale": 0.8605678463507809,
-    "n_groups": 5,
+    "n_groups": 4,
     "self": {
      "n": 52896,
      "sq_mean": 0.5846312936173753,
@@ -5337,9 +5338,9 @@
      "px_mean": 5195.075795112227
     },
     "depth_shares": {
-     "offset": 0.30762617804062514,
-     "jitter": 0.00950173505959558,
-     "residual": 0.6828720868997793
+     "offset": 0.26613029774595554,
+     "jitter": 0.0069456396384956695,
+     "residual": 0.7269240626155486
     },
     "depth_ms_total": 0.01301365946832292,
     "camera_nonrigid_share": 0.9611141329044072,
@@ -5713,5 +5714,5 @@
    }
   ]
  },
- "runtime_s": 483.3410789966583
+ "runtime_s": 245.59940314292908
 }
