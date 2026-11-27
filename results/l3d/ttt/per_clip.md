@@ -1,6 +1,6 @@
 # TTT per-clip view
 
-From `results/l3d/ttt/ttt.json` and `output/l3d/ttt_cache_test.pkl` (`scripts/l3d/ttt_per_clip.py`). Per subset and measure: the median
+From `results/l3d/ttt/ttt.json` and `output/l3d/ttt_cache_test_refdepth.pkl` (`scripts/l3d/ttt_per_clip.py`). Per subset and measure: the median
 per-clip change (APD: difference; errors: relative, RMS ratio for camera-frame parts), the share of clips whose
 error went down (APD: went up), and the largest single clip's share of the pooled change (sum of |per-clip
 deltas|; near 100% means one clip decides the pooled number).
@@ -17,7 +17,7 @@ deltas|; near 100% means one clip decides the pooled number).
 | camera-frame, non-rigid (RMS) | -33.5% / 98% / 96% | -13.6% / 85% / 19% | -10.4% / 72% / 24% |
 | camera-swap residual | -46.3% / 100% / 5% | -39.6% / 100% / 6% | -36.3% / 100% / 3% |
 | pose error, rotation | +2.9% / 40% / 9% | +2.1% / 42% / 12% | -1.1% / 52% / 7% |
-| pose error, translation | +5.5% / 35% / 22% | +11.9% / 18% / 23% | +20.0% / 12% / 14% |
+| pose error, translation | +5.5% / 35% / 23% | +10.4% / 20% / 7% | +20.0% / 12% / 14% |
 | 3D error, T | -0.4% / 55% / 87% | +0.2% / 45% / 51% | -0.4% / 65% / 16% |
 | 3D error, C | +7.6% / 38% / 89% | -1.1% / 52% / 96% | -13.8% / 78% / 19% |
 | 3D error, total | +0.1% / 48% / 90% | +0.1% / 50% / 55% | -0.6% / 68% / 16% |
@@ -37,7 +37,7 @@ deltas|; near 100% means one clip decides the pooled number).
 | camera-frame, non-rigid (RMS) | -31.0% / 92% / 99% | -15.0% / 80% / 22% | -14.1% / 88% / 23% |
 | camera-swap residual | -32.4% / 95% / 6% | -31.2% / 92% / 6% | -35.1% / 100% / 3% |
 | pose error, rotation | -56.9% / 100% / 5% | -63.2% / 100% / 7% | -73.3% / 100% / 4% |
-| pose error, translation | -65.3% / 98% / 23% | -62.6% / 100% / 18% | -66.9% / 100% / 5% |
+| pose error, translation | -65.3% / 98% / 25% | -64.0% / 100% / 8% | -66.9% / 100% / 5% |
 | 3D error, T | +1.2% / 40% / 95% | -0.7% / 55% / 86% | -0.6% / 65% / 20% |
 | 3D error, C | -84.5% / 95% / 68% | -79.5% / 100% / 90% | -67.7% / 100% / 11% |
 | 3D error, total | -1.6% / 68% / 95% | -3.1% / 72% / 70% | -1.0% / 72% / 18% |

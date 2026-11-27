@@ -21,6 +21,9 @@ measures are reported as relative change (negative = lower error); APD as a diff
 Example:
     python scripts/l3d/run_ttt_compare.py --base output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48 \
         --run cs=output/l3d/dumps/ttt_cs --run gt=output/l3d/dumps/ttt_gt --out results/l3d/ttt
+
+`--from-json results/l3d/ttt/ttt.json --cache CACHE` re-renders an earlier result from the per-clip
+cache alone (no dumps or manifests), e.g. after a change to how the tables are summarised.
 """
 
 from __future__ import annotations
@@ -181,12 +184,15 @@ def _manifest_entries(dump: Path) -> dict[str, dict[str, Any]]:
     return {e["file"]: e for e in manifest["clips"] if e.get("status") == "ok"}
 
 
-def _metrics_cached(paths: list[str], cache_path: Path | None, workers: int) -> dict[str, dict[str, Any]]:
+def _metrics_cached(paths: list[str], cache_path: Path | None, workers: int,
+                    cached_only: bool = False) -> dict[str, dict[str, Any]]:
     cache: dict[str, dict[str, Any]] = {}
     if cache_path is not None and cache_path.exists():
         cache = pickle.loads(cache_path.read_bytes())
     tag = "|designs=" + ",".join(map(str, COMPARE_DESIGNS))  # entries made with other designs are not reused
     todo = [p for p in paths if p + tag not in cache]
+    if todo and cached_only:
+        raise SystemExit(f"[ttt-compare] {len(todo)} clips are not in {cache_path}, e.g. {todo[0]}")
     if todo:
         if workers > 1:
             with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -245,45 +251,76 @@ def write_md(results: dict[str, Any], path: Path, argv: list[str], runtime: floa
     path.write_text("\n".join(lines) + "\n")
 
 
+def _diag(entries: dict[str, dict[str, Any]], fs: list[str]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for k in MANIFEST_DIAG:
+        vals = np.array([entries[f].get(f"ttt_{k}", np.nan) for f in fs], dtype=np.float64)
+        out[k] = float(np.mean(vals[np.isfinite(vals)])) if np.isfinite(vals).any() else float("nan")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", type=Path, required=True, help="unadapted dump run directory")
-    ap.add_argument("--run", action="append", required=True, help="name=path of a TTT dump run directory")
+    ap.add_argument("--base", type=Path, help="unadapted dump run directory (required unless --from-json)")
+    ap.add_argument("--run", action="append", help="name=path of a TTT dump run directory (required unless --from-json)")
     ap.add_argument("--subsets", default=",".join(DEFAULT_SUBSETS))
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--cache", type=Path, default=None, help="pickle of per-clip measures (reused across calls)")
+    ap.add_argument("--from-json", type=Path, default=None,
+                    help="re-render an earlier ttt.json (same base, runs, clips and manifest diagnostics) from the "
+                         "per-clip measures in --cache; no dumps or manifests are read")
     args = ap.parse_args()
+    if args.from_json is None and (args.base is None or not args.run):
+        ap.error("--base and --run are required unless --from-json is given")
+    if args.from_json is not None and args.cache is None:
+        ap.error("--from-json needs --cache")
 
     start = time.time()
     subsets = args.subsets.split(",")
-    base_entries = _manifest_entries(args.base)
-    results: dict[str, Any] = {"base": str(args.base), "runs": {}}
-    for spec in args.run:
-        name, _, raw = spec.partition("=")
-        run_dir = Path(raw)
-        run_manifest = json.loads((run_dir / "manifest.json").read_text())
-        run_entries = _manifest_entries(run_dir)
-        files = sorted(f for f in run_entries if f in base_entries and run_entries[f]["subset"] in subsets)
-        metrics_base = _metrics_cached([str(args.base / f) for f in files], args.cache, args.workers)
-        metrics_run = _metrics_cached([str(run_dir / f) for f in files], args.cache, args.workers)
+    # Each run: (name, dir, TTT settings, clips per subset, manifest diagnostics per subset).
+    plans: list[tuple[str, Path, Any, dict[str, list[str]], dict[str, dict[str, float]]]] = []
+    if args.from_json is not None:
+        prev = json.loads(args.from_json.read_text())
+        base_dir = Path(prev["base"])
+        for name, r in prev["runs"].items():
+            ps = {s: r["per_subset"][s] for s in subsets if r["per_subset"].get(s, {}).get("files")}
+            plans.append((name, Path(r["dir"]), r.get("ttt"), {s: v["files"] for s, v in ps.items()},
+                          {s: v["diag"] for s, v in ps.items()}))
+    else:
+        base_dir = args.base
+        base_entries = _manifest_entries(base_dir)
+        for spec in args.run:
+            name, _, raw = spec.partition("=")
+            run_dir = Path(raw)
+            run_manifest = json.loads((run_dir / "manifest.json").read_text())
+            run_entries = _manifest_entries(run_dir)
+            files = sorted(f for f in run_entries if f in base_entries and run_entries[f]["subset"] in subsets)
+            by_subset = {s: [f for f in files if run_entries[f]["subset"] == s] for s in subsets}
+            by_subset = {s: fs for s, fs in by_subset.items() if fs}
+            plans.append((name, run_dir, run_manifest.get("ttt"), by_subset,
+                          {s: _diag(run_entries, fs) for s, fs in by_subset.items()}))
+
+    results: dict[str, Any] = {"base": str(base_dir), "runs": {}}
+    cached_only = args.from_json is not None
+    for name, run_dir, cfg, by_subset, diag in plans:
+        files = [f for s in subsets for f in by_subset.get(s, [])]
+        metrics_base = _metrics_cached([str(base_dir / f) for f in files], args.cache, args.workers, cached_only)
+        metrics_run = _metrics_cached([str(run_dir / f) for f in files], args.cache, args.workers, cached_only)
         per_subset: dict[str, Any] = {}
         for s in subsets:
-            fs = [f for f in files if run_entries[f]["subset"] == s]
+            fs = by_subset.get(s, [])
             if not fs:
                 per_subset[s] = {"n_clips": 0}
                 continue
-            b = [metrics_base[str(args.base / f)] for f in fs]
+            b = [metrics_base[str(base_dir / f)] for f in fs]
             r = [metrics_run[str(run_dir / f)] for f in fs]
             per_subset[s] = compare(b, r, args.boot, args.seed)
-            per_subset[s]["diag"] = {}
-            for k in MANIFEST_DIAG:
-                vals = np.array([run_entries[f].get(f"ttt_{k}", np.nan) for f in fs], dtype=np.float64)
-                per_subset[s]["diag"][k] = float(np.mean(vals[np.isfinite(vals)])) if np.isfinite(vals).any() else float("nan")
+            per_subset[s]["diag"] = diag[s]
             per_subset[s]["files"] = fs
-        results["runs"][name] = {"dir": str(run_dir), "ttt": run_manifest.get("ttt"), "per_subset": per_subset}
+        results["runs"][name] = {"dir": str(run_dir), "ttt": cfg, "per_subset": per_subset}
     runtime = time.time() - start
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "ttt.json").write_text(json.dumps(jsonable(results), indent=1))

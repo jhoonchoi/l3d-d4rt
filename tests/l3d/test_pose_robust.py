@@ -8,6 +8,7 @@ import pytest
 from l3d import geometry as geo
 from l3d import pose_robust as pr
 from l3d import sensitivity as sens
+from tests.l3d.helpers import pad_behind_camera, signed_median_z
 
 
 def _pair(n: int = 400, n_out: int = 40, seed: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -46,3 +47,20 @@ def test_clip_pose_is_exact_for_a_clean_decoder() -> None:
         assert res[design]["pairs"]["t"].size > 0, design
         for m, v in res[design]["methods"].items():
             assert np.max(v["trans_rel"]) < 1e-4 and np.max(v["rot_deg"]) < 1e-3, (design, m)
+
+
+def test_clip_pose_uses_positive_depth_when_most_gt_is_behind_camera() -> None:
+    # Out-of-view GT entries behind the camera must not flip the translation normaliser
+    # (the signed median z is negative here); same rule as check_rows.pose_baselines.
+    scene = sens.make_scene(0, T=12, n_static=120, n_objects=2, n_per_object=40, occlusion_prob=0.2)
+    dec = sens.VirtualDecoder(scene, sens.Injection("gauge", "C"), seed=7)  # non-zero pose errors
+    d = sens.synthetic_table(scene, dec, max_tracks=32, model_scale=0.5)
+    aug = pad_behind_camera(d, 3 * scene.N, seed=3)
+    assert signed_median_z(aug) < 0
+    base, res = pr.clip_pose(d), pr.clip_pose(aug)
+    for design in pr.DESIGNS:
+        np.testing.assert_allclose(res[design]["pairs"]["gt_trans_rel"], base[design]["pairs"]["gt_trans_rel"])
+        assert (res[design]["pairs"]["gt_trans_rel"] > 0).all(), design
+        for m, v in res[design]["methods"].items():
+            np.testing.assert_allclose(v["trans_rel"], base[design]["methods"][m]["trans_rel"], atol=1e-12)
+            assert (v["trans_rel"] >= 0).all(), (design, m)

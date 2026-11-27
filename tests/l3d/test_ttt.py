@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -239,6 +240,19 @@ def test_compare_script(data_root: Path, tmp_path: Path, monkeypatch: pytest.Mon
     text = (out / "per_clip.md").read_text()
     zero_rows = text.split("## zero")[1].split("## cs")[0]
     assert "| camera-swap residual | +0.0% / 0% /" in zero_rows and "## cs" in text
+
+    # --from-json re-renders the same result from the cache alone, with the dumps gone.
+    for d in (base, zero, run):
+        shutil.rmtree(d)
+    again = tmp_path / "again"
+    monkeypatch.setattr("sys.argv", ["run_ttt_compare.py", "--from-json", str(out / "ttt.json"), "--subsets", "po_mini",
+                                     "--out", str(again), "--boot", "20", "--cache", str(tmp_path / "cache.pkl")])
+    mod.main()
+    assert (again / "ttt.json").read_text() == (out / "ttt.json").read_text()
+    monkeypatch.setattr("sys.argv", ["run_ttt_compare.py", "--from-json", str(out / "ttt.json"), "--subsets", "po_mini",
+                                     "--out", str(again), "--cache", str(tmp_path / "missing.pkl")])
+    with pytest.raises(SystemExit, match="not in"):
+        mod.main()
 
 
 def test_dump_split(data_root: Path, tmp_path: Path) -> None:

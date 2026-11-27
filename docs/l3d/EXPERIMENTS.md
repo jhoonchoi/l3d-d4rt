@@ -56,10 +56,15 @@ scipy, pytest, modal, huggingface_hub, gdown). Run tests with
 - **Depth-normalized residuals.** Any 3D residual used as a check is divided by
   the mean depth (z) of the points involved, so shrinking the scene cannot lower it.
 - **Median depth.** A clip's reference depth (the `is_static` cut; the motion-group cut
-  `0.02 * median depth` of A1 and GAUGE, `l3d.decompose.table_groups`; A4's translation and
-  ATE / RPE normaliser) is the median of the finite GT `z > 0` in `gt_xyz_cam`
-  (`l3d.decompose.reference_depth`). Not the signed median: out-of-view entries can be
-  behind the camera, and on 4 of the 200 baseline clips most of them are.
+  `0.02 * median depth` of A1 and GAUGE, `l3d.decompose.table_groups`; the translation
+  normaliser of A4 (with ATE / RPE), A4r and the TTT comparison) is the median of the
+  finite GT `z > 0` in `gt_xyz_cam` (`l3d.decompose.reference_depth`). Not the signed
+  median: out-of-view entries can be behind the camera, and on 4 of the 200 baseline clips
+  most of them are. A4r had its own copy of the signed median; it was fixed and rerun on
+  2026-11-27. Its median translation errors move by up to 13%, its ratios to Umeyama by at
+  most 0.008, and the share of pairs that beat Umeyama by at most 0.02. The ratios move
+  because pairs from clips with a negative normaliser used to be clipped to a ratio of 1.
+  No conclusion changes.
 
 ## 3. Decoded-query table (`.npz`, one file per clip)
 
@@ -213,6 +218,23 @@ the same question: does using the check as a loss reduce the error component it 
   - A1 self-frame error, and the camera-frame error split into gauge and non-rigid parts;
   - A4 Umeyama pose error and the camera-swap residual;
   - the A3 T / S / C parts of the design-1 3D error.
+
+  `--from-json <ttt.json> --cache <pickle>` re-renders a result from the per-clip cache, without the dumps.
+- **Reference-depth fix** (2026-11-27): the test and dev tables were regenerated after the positive median depth
+  (section 2). Only pose translation changes. Its normaliser is GT-only, so each clip's base and run values scale
+  by the same factor, and per-clip ratios and medians stay the same. The exception is the 2 po test clips whose old
+  normaliser was negative: they were left out of the medians before and are now counted. The run dumps stay on the
+  GPU box, so the cached values were rescaled. A recompute of all 120 test and 20 dev baseline clips with the
+  merged code matched the rescaled values to 1e-12, and every other measure to 1e-9. Pooled translation change,
+  before -> after:
+
+  | Run | adt | po | ds |
+  | --- | --- | --- | --- |
+  | camera swap | -2.6% -> -3.1% | +5.2% [-2.9, +20.6] -> +7.6% [+2.6, +13.6] | +23.9% -> +24.0% |
+  | GT-pose oracle | -44.4% -> -44.5% | -59.3% -> -65.0% | -67.8% -> -67.8% |
+
+  On dev, po moves up by 6-13 points per config (for example `lr 3e-6, lam_distill 0.03`: -3.5% -> +8.8%), and ds
+  does not change. The selection rule does not use pose, so the selected config is the same.
 - **Prediction (RQ3)**: label-free TTT lowers the camera-swap residual and the non-rigid camera-frame error on po and
   ds. It leaves the gauge, the pose error and the shared T part about unchanged, so the total error and APD barely
   move; on adt, whose camera-frame error is 98% gauge, nothing changes. The oracle lowers the gauge and the pose
@@ -228,7 +250,7 @@ the same question: does using the check as a loss reduce the error component it 
     | camera-frame, non-rigid | -34% / -14% / -10% (98% / 85% / 72%) | -31% / -15% / -14% (92% / 80% / 88%) |
     | camera-frame, gauge | +2% / +2% / +2% (32% / 35% / 40%) | -70% / -66% / -69% (98% / 100% / 100%) |
     | pose error, rotation | +3% / +2% / -1% (40% / 42% / 52%) | -57% / -63% / -73% (100% / 100% / 100%) |
-    | pose error, translation | +6% / +12% / +20% (35% / 18% / 12%) | -65% / -63% / -67% (98% / 100% / 100%) |
+    | pose error, translation | +6% / +10% / +20% (35% / 20% / 12%) | -65% / -64% / -67% (98% / 100% / 100%) |
     | 3D error, C part | +8% / -1% / -14% (38% / 52% / 78%) | -85% / -80% / -68% (95% / 100% / 100%) |
     | 3D error, T part | -0.4% / +0.2% / -0.4% | +1.2% / -0.7% / -0.6% |
     | 3D error, total (design 1) | +0.1% / +0.1% / -0.6% | -1.6% / -3.1% / -1.0% (68% / 72% / 72%) |
@@ -236,8 +258,9 @@ the same question: does using the check as a loss reduce the error component it 
 
   - **Label-free camera swap** does what the check can see, on all three subsets: the residual drops on every
     clip, and the non-rigid error drops on most clips. It cannot see the gauge, and the gauge and the implied pose get
-    slightly worse: translation error rises on 65-88% of clips, and the pooled ds rise is +24% [+16, +33]. Tracking
-    does not move: pooled camera-0 APD is +0.0006 / +0.0009 / -0.0004, with every CI including 0.
+    slightly worse: translation error rises on 65-88% of clips, and the pooled rise is +8% [+3, +14] on po and
+    +24% [+16, +33] on ds. Tracking does not move: pooled camera-0 APD is +0.0006 / +0.0009 / -0.0004, with every
+    CI including 0.
   - **The GT-pose oracle** removes about two-thirds of the gauge and the pose error, and 68-85% of the C part, on
     nearly every clip. Even so, the median clip's 3D error drops by only 1-3%, and its camera-0 APD by less than
     0.001, because the shared T part is 84-94% of the 3D error (A3). The pooled camera-0 APD gain is +0.022

@@ -1,6 +1,6 @@
 # Test-time fine-tuning (TTT) vs the unadapted model (OpenD4RT 48CLIP, clip [0, 48))
 
-`scripts/l3d/run_ttt_compare.py --base output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48 --run zero=output/l3d/dumps/ttt_dev_zero --run cs_lr3e-6_d0.1=output/l3d/dumps/ttt_dev_cs_lr3e-6_d0.1 --run cs_lr1e-6_d0.1=output/l3d/dumps/ttt_dev_cs_lr1e-6_d0.1 --run cs_lr3e-6_d0.03=output/l3d/dumps/ttt_dev_cs_lr3e-6_d0.03 --run cs_lr3e-6_d0.1_s200=output/l3d/dumps/ttt_dev_cs_lr3e-6_d0.1_s200 --subsets po_mini,ds_mini --out results/l3d/ttt_dev --workers 2 --cache output/l3d/ttt_cache_dev.pkl` (190 s; code `l3d/ttt.py`, `scripts/l3d/run_ttt_compare.py`). Paired over the
+`scripts/l3d/run_ttt_compare.py --from-json results/l3d/ttt_dev/ttt.json --cache output/l3d/ttt_cache_dev_refdepth.pkl --subsets po_mini,ds_mini --out results/l3d/ttt_dev` (3 s; code `l3d/ttt.py`, `scripts/l3d/run_ttt_compare.py`). Paired over the
 clips in both dumps, with 95% CIs from 1000 resamples of the clips. Error measures: relative change (negative = lower
 error); APD: difference (positive = better). Camera-frame parts are RMS over points; T/S/C parts are mean squared
 3D error per cell (design 1, / depth).
@@ -61,7 +61,7 @@ Settings: `{"loss": "camera_swap", "steps": 100, "lr": 3e-06, "warmup": 20, "par
 | camera-frame error, non-rigid part (camera swap's target) | -11.3% [-16.1, -6.1] | -1.0% [-17.2, +15.1] |
 | camera-swap residual (label-free, grid) | -29.4% [-32.8, -25.1] | -31.3% [-35.0, -26.9] |
 | pose error, rotation (Umeyama, grid) | -2.8% [-6.2, +0.3] | +0.5% [-2.6, +3.4] |
-| pose error, translation (Umeyama, grid) | -3.6% [-4.8, +8.1] | +5.7% [-0.8, +12.1] |
+| pose error, translation (Umeyama, grid) | +2.4% [-1.5, +8.0] | +5.7% [-0.8, +12.1] |
 | 3D error, shared part T (design 1) | -4.8% [-6.6, -0.5] | -0.7% [-4.7, +2.8] |
 | 3D error, source part S | -4.1% [-8.3, -0.6] | -5.7% [-15.2, +3.1] |
 | 3D error, camera part C | +6.3% [-15.7, +6.9] | +2.5% [-7.2, +7.8] |
@@ -99,7 +99,7 @@ Settings: `{"loss": "camera_swap", "steps": 100, "lr": 1e-06, "warmup": 20, "par
 | camera-frame error, non-rigid part (camera swap's target) | -9.2% [-12.9, -5.6] | -8.9% [-13.7, +0.2] |
 | camera-swap residual (label-free, grid) | -27.5% [-30.7, -23.6] | -31.5% [-34.1, -28.5] |
 | pose error, rotation (Umeyama, grid) | -1.4% [-5.2, +1.5] | -2.6% [-5.2, -0.2] |
-| pose error, translation (Umeyama, grid) | -7.3% [-8.6, +3.1] | +1.3% [-3.1, +6.7] |
+| pose error, translation (Umeyama, grid) | -1.3% [-4.7, +2.9] | +1.3% [-3.1, +6.7] |
 | 3D error, shared part T (design 1) | -2.9% [-4.2, +0.1] | +2.5% [-0.7, +8.4] |
 | 3D error, source part S | -1.1% [-3.2, +0.5] | -4.4% [-8.6, +0.2] |
 | 3D error, camera part C | +5.5% [-13.7, +6.1] | -9.5% [-14.1, -1.8] |
@@ -137,7 +137,7 @@ Settings: `{"loss": "camera_swap", "steps": 100, "lr": 3e-06, "warmup": 20, "par
 | camera-frame error, non-rigid part (camera swap's target) | -15.2% [-22.8, -6.7] | -7.9% [-9.8, -3.2] |
 | camera-swap residual (label-free, grid) | -37.2% [-40.2, -31.7] | -38.4% [-41.9, -35.0] |
 | pose error, rotation (Umeyama, grid) | -1.0% [-4.7, +2.0] | -3.0% [-7.1, +0.8] |
-| pose error, translation (Umeyama, grid) | -3.5% [-5.1, +19.2] | +22.1% [+7.8, +39.2] |
+| pose error, translation (Umeyama, grid) | +8.8% [+1.8, +19.9] | +22.1% [+7.8, +39.2] |
 | 3D error, shared part T (design 1) | -2.2% [-3.1, +0.3] | -1.7% [-5.2, +0.9] |
 | 3D error, source part S | -6.1% [-15.7, -0.7] | -5.4% [-15.2, +2.4] |
 | 3D error, camera part C | +9.3% [-11.3, +9.9] | -8.9% [-12.8, -0.8] |
@@ -175,7 +175,7 @@ Settings: `{"loss": "camera_swap", "steps": 200, "lr": 3e-06, "warmup": 20, "par
 | camera-frame error, non-rigid part (camera swap's target) | -3.3% [-9.4, +0.4] | -2.8% [-7.6, +6.0] |
 | camera-swap residual (label-free, grid) | -36.6% [-38.9, -33.3] | -37.6% [-41.3, -33.5] |
 | pose error, rotation (Umeyama, grid) | -0.1% [-3.5, +2.9] | +0.0% [-1.7, +1.6] |
-| pose error, translation (Umeyama, grid) | -7.5% [-9.0, +16.0] | +4.5% [-1.3, +11.8] |
+| pose error, translation (Umeyama, grid) | +5.3% [-1.3, +16.0] | +4.5% [-1.3, +11.8] |
 | 3D error, shared part T (design 1) | -6.4% [-11.0, +4.2] | -1.1% [-5.5, +4.4] |
 | 3D error, source part S | -2.5% [-11.1, +4.7] | -13.9% [-25.7, -3.5] |
 | 3D error, camera part C | -14.7% [-15.0, +0.9] | +11.5% [-10.4, +27.4] |

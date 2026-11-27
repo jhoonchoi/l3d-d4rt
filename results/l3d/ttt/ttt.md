@@ -1,6 +1,6 @@
 # Test-time fine-tuning (TTT) vs the unadapted model (OpenD4RT 48CLIP, clip [0, 48))
 
-`scripts/l3d/run_ttt_compare.py --base output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48 --run cs_lr3e-6_d0.03=output/l3d/dumps/ttt_test_cs_lr3e-6_d0.03 --run gt_lr3e-6_d0.03=output/l3d/dumps/ttt_test_gt_lr3e-6_d0.03 --subsets adt_mini,po_mini,ds_mini --out results/l3d/ttt --workers 4 --cache output/l3d/ttt_cache_test.pkl` (338 s; code `l3d/ttt.py`, `scripts/l3d/run_ttt_compare.py`). Paired over the
+`scripts/l3d/run_ttt_compare.py --from-json results/l3d/ttt/ttt.json --cache output/l3d/ttt_cache_test_refdepth.pkl --subsets adt_mini,po_mini,ds_mini --out results/l3d/ttt` (3 s; code `l3d/ttt.py`, `scripts/l3d/run_ttt_compare.py`). Paired over the
 clips in both dumps, with 95% CIs from 1000 resamples of the clips. Error measures: relative change (negative = lower
 error); APD: difference (positive = better). Camera-frame parts are RMS over points; T/S/C parts are mean squared
 3D error per cell (design 1, / depth).
@@ -23,7 +23,7 @@ Settings: `{"loss": "camera_swap", "steps": 100, "lr": 3e-06, "warmup": 20, "par
 | camera-frame error, non-rigid part (camera swap's target) | -14.9% [-15.1, -1.1] | -12.0% [-17.2, -6.3] | -12.6% [-19.7, -4.9] |
 | camera-swap residual (label-free, grid) | -38.4% [-43.7, -33.0] | -39.1% [-42.1, -36.0] | -36.6% [-37.9, -35.3] |
 | pose error, rotation (Umeyama, grid) | +1.5% [-0.7, +3.7] | +3.2% [+0.7, +5.6] | -1.2% [-4.1, +2.1] |
-| pose error, translation (Umeyama, grid) | -2.6% [-7.2, +3.2] | +5.2% [-2.9, +20.6] | +23.9% [+15.8, +33.1] |
+| pose error, translation (Umeyama, grid) | -3.1% [-7.7, +2.8] | +7.6% [+2.6, +13.6] | +24.0% [+15.9, +33.1] |
 | 3D error, shared part T (design 1) | +7.5% [-2.2, +18.9] | -0.4% [-6.3, +34.1] | -1.5% [-2.5, -0.5] |
 | 3D error, source part S | +19.7% [-6.6, +24.5] | +3.9% [-3.8, +4.2] | -3.1% [-5.8, -0.3] |
 | 3D error, camera part C | +31.7% [+5.7, +36.0] | +57.3% [-5.3, +61.2] | -14.6% [-21.3, -7.9] |
@@ -61,7 +61,7 @@ Settings: `{"loss": "gt_pose", "steps": 100, "lr": 3e-06, "warmup": 20, "params"
 | camera-frame error, non-rigid part (camera swap's target) | +68.1% [-25.3, +110.2] | -16.5% [-21.8, -11.5] | -17.4% [-22.4, -12.3] |
 | camera-swap residual (label-free, grid) | -25.3% [-30.9, -19.4] | -25.1% [-30.2, -19.8] | -34.7% [-35.7, -33.6] |
 | pose error, rotation (Umeyama, grid) | -44.4% [-52.2, -36.7] | -52.7% [-58.2, -47.3] | -73.2% [-74.5, -71.8] |
-| pose error, translation (Umeyama, grid) | -44.4% [-63.0, -25.2] | -59.3% [-68.2, -51.3] | -67.8% [-70.0, -65.3] |
+| pose error, translation (Umeyama, grid) | -44.5% [-63.3, -24.7] | -65.0% [-69.3, -60.1] | -67.8% [-70.0, -65.3] |
 | 3D error, shared part T (design 1) | +251.0% [-7.8, +448.1] | -21.2% [-21.5, -0.5] | -0.9% [-2.0, +0.2] |
 | 3D error, source part S | +28.5% [-3.6, +104.4] | +49.7% [-6.6, +52.2] | -3.1% [-7.0, +0.2] |
 | 3D error, camera part C | -26.1% [-81.7, +95.8] | -81.7% [-82.9, -76.3] | -66.6% [-71.9, -61.0] |
