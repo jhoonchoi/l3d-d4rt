@@ -111,6 +111,19 @@ def _first_finite(traj: np.ndarray) -> np.ndarray:
     return traj[first, np.arange(traj.shape[1])]
 
 
+def reference_depth(gt_xyz_cam: np.ndarray) -> float:
+    """Median finite GT depth in front of the camera (``z > 0``); NaN if there is none.
+
+    ``gt_xyz_cam`` also holds out-of-view entries, which can be behind the camera; on some
+    clips they are the majority and the signed median is negative. Same definition as
+    ``WorldTrackClip.median_depth`` (:mod:`l3d.worldtrack_clip`), which sets the
+    static/dynamic cut of the same tracks.
+    """
+    z = np.asarray(gt_xyz_cam, dtype=np.float64)[..., 2]
+    z = z[np.isfinite(z) & (z > 0.0)]
+    return float(np.median(z)) if z.size else float("nan")
+
+
 def group_tracks(
     gt_world_traj: np.ndarray,
     is_static: np.ndarray,
@@ -127,7 +140,8 @@ def group_tracks(
     ``"knn"``: dynamic tracks split into local patches of about ``k`` points (seeds by
     farthest-point sampling at each track's first finite position, nearest-seed
     assignment), for non-rigid bodies such as people. ``ref_depth`` defaults to the median
-    finite ``z`` of the trajectories (world = camera of clip frame 0).
+    finite ``|z|`` of the trajectories (world = camera of clip frame 0); :func:`from_table`
+    passes :func:`reference_depth` instead.
     """
     traj = np.asarray(gt_world_traj, dtype=np.float64)
     is_static = np.asarray(is_static, dtype=bool)
@@ -342,7 +356,8 @@ def from_table(
 
     Scale: global median scale over all self-frame rows with GT, design 5 excluded
     (:func:`table_scale`, reported as ``scale``). Depth offset/jitter use the self-frame rows of ``self_design`` (one per
-    ``(track, t_t)``; duplicates are averaged). Camera-frame error uses cross-frame rows
+    ``(track, t_t)``; duplicates are averaged), with motion groups cut at ``rel_thresh *``
+    :func:`reference_depth` unless ``ref_depth`` is given. Camera-frame error uses cross-frame rows
     of ``cross_designs`` whose self-frame partner (same design, track, ``t_s``, ``t_t``) exists.
     """
     gt = select(d, has_gt=True)
@@ -363,9 +378,9 @@ def from_table(
         e_grid = np.where(cnt > 0, e_grid / cnt, np.nan)
 
     traj = world_trajectories(d["gt_xyz_cam"], T_w2c)
-    z = np.asarray(d["gt_xyz_cam"], dtype=np.float64)[..., 2]
-    ref_depth = float(np.median(z[np.isfinite(z)]))
-    group_kwargs.setdefault("ref_depth", ref_depth)
+    ref_depth = reference_depth(d["gt_xyz_cam"])
+    if np.isfinite(ref_depth):  # else group_tracks' own default
+        group_kwargs.setdefault("ref_depth", ref_depth)
     labels = group_tracks(traj, d["is_static"], mode=group_mode, **group_kwargs)
     split = offset_jitter_split(e_grid, labels, weighting=weighting)
 

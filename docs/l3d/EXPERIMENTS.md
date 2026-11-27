@@ -50,6 +50,10 @@ scipy, pytest, modal, huggingface_hub, gdown). Run tests with
   Report `s`.
 - **Depth-normalized residuals.** Any 3D residual used as a check is divided by
   the mean depth (z) of the points involved, so shrinking the scene cannot lower it.
+- **Median depth.** A clip's reference depth (the `is_static` cut; A1's motion-group cut
+  `0.02 * median depth`) is the median of the finite GT `z > 0` in `gt_xyz_cam`
+  (`l3d.decompose.reference_depth`). Not the signed median: out-of-view entries can be
+  behind the camera, and on 4 of the 200 baseline clips most of them are.
 
 ## 3. Decoded-query table (`.npz`, one file per clip)
 
