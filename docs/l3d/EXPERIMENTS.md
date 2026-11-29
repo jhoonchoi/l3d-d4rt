@@ -26,6 +26,9 @@ scipy, pytest, modal, huggingface_hub, gdown). Run tests with
 | A3c | RQ2: each check residual combined with the native confidence (rank average, cross-validated logistic), partial Spearman given confidence | CPU, on dumped tables | `scripts/l3d/run_a3_combined.py`; result `results/l3d/a3_combined/` |
 | A4r | RQ3's pose prediction at test time: `T*` refitted with outlier rejection (trim, IRLS, exp(conf) weights) vs an oracle trim by GT error | CPU, on dumped tables | `l3d/pose_robust.py`, `scripts/l3d/run_a4_robust.py`; result `results/l3d/a4_robust/` |
 | TTT | RQ3 with the check as a loss: per-clip test-time fine-tuning of the decoder with camera swap (the check that passed Gate 1), and a GT-pose oracle (section 6) | GPU | `l3d/ttt.py`, `scripts/l3d/dump_queries.py --ttt-*`, `scripts/l3d/run_ttt.sh`, `scripts/l3d/run_ttt_compare.py`, `scripts/l3d/ttt_per_clip.py`; result `results/l3d/ttt/` (dev: `results/l3d/ttt_dev/`) |
+| FOV | Field of view: focal lengths implied by the outputs (label-free fit); a square-pixel correction (label-free) and a GT-focal oracle, scored with the TTT measures (section 7) | CPU, on dumped tables | `scripts/l3d/run_focal_fix.py`; result `results/l3d/focal_fix/` |
+| B0u | B0 at k = 2 split by correspondence error, and a label-free 2D-agreement filter (section 7) | CPU, on dumped tables | `scripts/l3d/run_b0_u2err.py`; result `results/l3d/b0_u2err/` |
+| A3w | A3 detection within each clip vs pooled over clips (section 7) | CPU, on dumped tables | `scripts/l3d/run_detection_within_clip.py`; result `results/l3d/detection_within_clip/` |
 
 ## 2. Conventions
 
@@ -284,3 +287,61 @@ the same question: does using the check as a loss reduce the error component it 
       and 0.981 when dividing by mean distance instead of depth. The per-clip median gauge share is lower (adt 0.90,
       po 0.58, ds 0.43) than the pooled one.
     - One setting, 100 steps, and one clip window. Selection used the dev non-rigid error only.
+
+## 7. Follow-up analyses (2026-11-28)
+
+Three CPU analyses on the baseline dump (all 200 clips, clip `[0, 48)`). Each tests one open question in the results
+above.
+
+- **Field of view** (`results/l3d/focal_fix/focal_fix.md`). Is part of the error that every query of a point shares
+  (T, 84-94% of the 3D error, A3) a wrong camera?
+  - Fitted per clip from the model's own self-frame grid outputs (`l3d.check_rows.fit_K`, label-free), adt's vertical
+    focal length is 18% too long (fy fit / fy GT median 1.178) while fx is about right (0.970). So fy / fx = 1.20
+    [p10 1.10, p90 1.38], against 0.99-1.01 on po, pstudio and ds.
+  - Every subset has square pixels, so fy / fx is a label-free flag. With |fy / fx - 1| > 5% it fires on 98% of adt
+    clips and on 0-2% of the others. Jaehoon's gallery saw the same (`results/l3d_compare/focal_t0.md` on
+    `jc/stage1-plan`). adt is the only subset with square frames (512 x 512; the others are 16:9). The upstream
+    native-aspect fix `855894b` is in our code.
+  - Outputs decoded in camera 0 carry the same squash as self-frame outputs (a GT check on design 0, in the report), so
+    one factor per clip applies to every output.
+  - **Square-pixel correction** (label-free: `y *= fy_fit / fx_fit` on every output, before the clip scale):
+    - On adt, camera-0 APD rises by +0.047 [+0.030, +0.068] (mean over clips; median clip +0.016, better on 90% of
+      clips) and EPE drops 15.5%. The T part drops 10% on the median clip (lower on 74% of clips).
+    - On the other three subsets, APD moves by at most 0.003.
+    - For comparison, the label-free TTT changed pooled adt APD by +0.0006 and the GT-pose oracle by +0.022 (section 6,
+      40 test clips).
+  - The correction *raises* adt's camera-swap residual (+19% on the median clip, lower on only 6% of clips) and the
+    non-rigid camera-frame error (+34%, median clip). The model's cameras are rigidly consistent with each other inside
+    the squashed space, so undoing the squash makes them less so. That is why camera swap cannot see this error, and a
+    camera-swap loss would push against the fix.
+  - Pooled numbers are heavy-tailed here: pooled C rises 89% on adt, but one clip (`golden_skeleton_seq100_4`) holds
+    98% of that change, and C drops 3% on the median clip. The report has both views.
+  - **GT-focal oracle** (x and y rescaled so the outputs imply the GT focal lengths; not label-free): camera-0 APD
+    +0.078 / +0.055 / +0.050 / +0.000 (adt / po / pstudio / ds; median clip +0.032 / +0.031 / +0.020). The T part drops
+    20% / 2.5% / 13.5% / 0% on the median clip. So a wrong field of view is a sizable part of the shared error on three
+    subsets, but only adt's part (anisotropic) is visible to a label-free check. On po and pstudio, fx and fy are off
+    together.
+- **B0 by correspondence error** (`results/l3d/b0_u2err/b0_u2err.md`, k = 2). Is source ensembling held back by the
+  model's 2D correspondences (Gate 3)?
+  - No: pairs whose `u2` is within 0.5 px of GT (256-px input) gain -1.3% to 0.0%. The GT-`u2` partner itself gains only
+    -0.9% to +1.8% over all pairs.
+  - Harm starts at 1-2 px, where the median correspondence is (1.0-2.4 px): -1.5% (adt) to -15% (po). It reaches -17%
+    to -46% at 4-8 px, and dynamic points are hit hardest.
+  - A label-free filter on how well the two outputs' 2D positions agree never makes B0 helpful. The best is -0.1% to
+    -0.6%, keeping 6-25% of the partners.
+  - So a better tracker would not rescue B0. Its ceiling is the GT-`u2` control (at most +2%), because S is small and
+    the rest of the error is shared. Gate 3's 2 px rule is too loose for averaging.
+- **Detection within each clip** (`results/l3d/detection_within_clip/detection_within_clip.md`). Do the A3 AUROCs,
+  pooled over clips, rank points or only clips?
+  - Source swap (model `u2`): within-clip AUROC 0.69 / 0.75 / 0.71 / 0.73 (adt / po / pstudio / ds), against pooled
+    0.81 / 0.76 / 0.72 / 0.72. It beats the confidence inside 78-90% of clips (confidence within clip: 0.57 / 0.58 /
+    0.57 / 0.66), so the claim holds at the point level.
+  - adt's pooled AUROCs are mostly clip ranking. 42-49% of its pooled positives sit in 5 of its 50 clips. Scoring each
+    row by its clip's median residual alone gives 0.77 (source swap) and 0.84 (camera swap). Within clips, camera swap
+    drops from 0.83 to 0.66.
+  - Camera swap within clips: 0.66 / 0.63 / 0.62 / 0.64, beating the confidence in 54-76% of clips. On ds it ties with
+    the confidence (0.638 vs 0.636).
+  - Ray center is worse than the confidence within clips on every subset (0.50-0.63 vs 0.65-0.68). Its pooled lead on
+    adt (0.71 vs 0.63) was clip ranking.
+  - The confidence is scored in float64 here (A3's float32 sigmoid tied 97-99% of rows), so its numbers differ slightly
+    from `a3_detection.md`.

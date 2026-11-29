@@ -89,8 +89,12 @@ def _apd_epe(d: dict[str, Any], rows: np.ndarray) -> tuple[float, float]:
 
 
 def clip_metrics(path: str) -> dict[str, Any]:
-    """Every measure of one table, cut to :data:`COMPARE_DESIGNS` (raw values; sums for pooled measures)."""
-    d = load_table(path)
+    """Every measure of one table file, cut to :data:`COMPARE_DESIGNS` (raw values; sums for pooled measures)."""
+    return table_metrics(load_table(path))
+
+
+def table_metrics(d: dict[str, Any]) -> dict[str, Any]:
+    """:func:`clip_metrics` of a loaded table (e.g. one whose outputs were edited in memory)."""
     d = select(d, mask=np.isin(d["design"], COMPARE_DESIGNS))
     out: dict[str, Any] = {}
     d0 = d["design"] == 0
