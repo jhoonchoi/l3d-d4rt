@@ -1,9 +1,10 @@
 {
  "args": {
-  "dump": "/Users/aliciayang/l3d-d4rt/output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48",
+  "dump": "/Users/aliciayang/l3d-d4rt/.claude/worktrees/modest-tu-bcd8bb/output/l3d/dumps/OpenD4RT_48CLIP_9Mix_NoCropAUG_T48",
+  "model_label": "None",
   "subsets": "adt_mini,po_mini,pstudio_mini,ds_mini",
   "limit": "0",
-  "out": "/Users/aliciayang/l3d-d4rt/results/l3d/a4_pose"
+  "out": "/Users/aliciayang/l3d-d4rt/.claude/worktrees/modest-tu-bcd8bb/results/l3d/a4_pose"
  },
  "per_subset": {
   "adt_mini": {
@@ -11,7 +12,7 @@
    "n_pairs": 6850,
    "gt_motion": {
     "rot_deg_median": 3.621273813332497,
-    "trans_rel_median": 0.04882878616067658
+    "trans_rel_median": 0.043917077298997936
    },
    "cs_residual_median": 0.003429430310245178,
    "rc_spread_median": 0.0068840475004459944,
@@ -19,45 +20,45 @@
     "umeyama": {
      "rot_deg_median": 0.5041745681322143,
      "rot_deg_mean": 0.6926488590252444,
-     "trans_rel_median": 0.01559876714542826,
-     "trans_rel_mean": 0.08114165581017913,
+     "trans_rel_median": 0.013679130011579207,
+     "trans_rel_mean": 0.07738397464897394,
      "beats_umeyama_trans": null,
      "n_traj": 50,
-     "ate_rel": 0.010527627487075069,
-     "rpe_trans_rel": 0.004849971412498481,
+     "ate_rel": 0.009877449668867725,
+     "rpe_trans_rel": 0.004477672929936519,
      "rpe_rot_deg": 0.20733361403049771
     },
     "umeyama_conf": {
      "rot_deg_median": 0.5041756211154498,
      "rot_deg_mean": 0.6926546481303301,
-     "trans_rel_median": 0.015598820772110448,
-     "trans_rel_mean": 0.08114009240046365,
-     "beats_umeyama_trans": 0.4721167883211679,
+     "trans_rel_median": 0.01367914332236108,
+     "trans_rel_mean": 0.07738239436948602,
+     "beats_umeyama_trans": 0.48423357664233574,
      "n_traj": 50,
-     "ate_rel": 0.01052755772243369,
-     "rpe_trans_rel": 0.004849896591055893,
+     "ate_rel": 0.00987745342655811,
+     "rpe_trans_rel": 0.004452622557053849,
      "rpe_rot_deg": 0.20715437471189424
     },
     "ray_center": {
      "rot_deg_median": 0.5041756211154498,
      "rot_deg_mean": 0.6926546481303301,
-     "trans_rel_median": 0.023633808156375058,
-     "trans_rel_mean": 0.09254680166200592,
-     "beats_umeyama_trans": 0.28087591240875914,
+     "trans_rel_median": 0.02089921848539072,
+     "trans_rel_mean": 0.0881169065341636,
+     "beats_umeyama_trans": 0.26525547445255476,
      "n_traj": 50,
-     "ate_rel": 0.012846489568383674,
-     "rpe_trans_rel": 0.00809054530040686,
+     "ate_rel": 0.012206972908380659,
+     "rpe_trans_rel": 0.007784673583209464,
      "rpe_rot_deg": 0.20715437471189424
     },
     "ray_center_gtK": {
      "rot_deg_median": 0.5041756211154498,
      "rot_deg_mean": 0.6926546481303301,
-     "trans_rel_median": 0.14353811133215563,
-     "trans_rel_mean": 0.4617359666886878,
-     "beats_umeyama_trans": 0.040291970802919706,
+     "trans_rel_median": 0.11772589390010364,
+     "trans_rel_mean": 0.4207493663071527,
+     "beats_umeyama_trans": 0.030802919708029196,
      "n_traj": 50,
-     "ate_rel": 0.026824587627957478,
-     "rpe_trans_rel": 0.017283496392021203,
+     "ate_rel": 0.023547753738753976,
+     "rpe_trans_rel": 0.01587286685301456,
      "rpe_rot_deg": 0.20715437471189424
     }
    }
@@ -67,7 +68,7 @@
    "n_pairs": 6850,
    "gt_motion": {
     "rot_deg_median": 1.111102415416003,
-    "trans_rel_median": 0.007797077906655622
+    "trans_rel_median": 0.01125214262312149
    },
    "cs_residual_median": 0.00191709144454765,
    "rc_spread_median": 0.0036774172245839258,
@@ -75,45 +76,45 @@
     "umeyama": {
      "rot_deg_median": 0.29908794284323414,
      "rot_deg_mean": 0.505982815271202,
-     "trans_rel_median": 0.006073775383446511,
-     "trans_rel_mean": 0.007523181483075899,
+     "trans_rel_median": 0.006619339405280424,
+     "trans_rel_mean": 0.013415205635699125,
      "beats_umeyama_trans": null,
      "n_traj": 36,
-     "ate_rel": 0.007286168260817958,
-     "rpe_trans_rel": 0.00397363629122868,
+     "ate_rel": 0.008903286088572954,
+     "rpe_trans_rel": 0.004296585215529317,
      "rpe_rot_deg": 0.17964095640595612
     },
     "umeyama_conf": {
      "rot_deg_median": 0.2990881904940501,
      "rot_deg_mean": 0.5059823141608368,
-     "trans_rel_median": 0.006073779935531523,
-     "trans_rel_mean": 0.007523141548907784,
-     "beats_umeyama_trans": 0.5176642335766424,
+     "trans_rel_median": 0.00662250275261601,
+     "trans_rel_mean": 0.013415184743579608,
+     "beats_umeyama_trans": 0.5037956204379562,
      "n_traj": 36,
-     "ate_rel": 0.007286147221649211,
-     "rpe_trans_rel": 0.003973617496085544,
+     "ate_rel": 0.008903223839147434,
+     "rpe_trans_rel": 0.004296500626851876,
      "rpe_rot_deg": 0.17964064167136207
     },
     "ray_center": {
      "rot_deg_median": 0.2990881904940501,
      "rot_deg_mean": 0.5059823141608368,
-     "trans_rel_median": 0.008188117736697084,
-     "trans_rel_mean": 0.010268385635271186,
-     "beats_umeyama_trans": 0.34978102189781024,
+     "trans_rel_median": 0.008634477414690714,
+     "trans_rel_mean": 0.015015045472816553,
+     "beats_umeyama_trans": 0.3510948905109489,
      "n_traj": 36,
-     "ate_rel": 0.007967224989184483,
-     "rpe_trans_rel": 0.004714559501694307,
+     "ate_rel": 0.009043375512226212,
+     "rpe_trans_rel": 0.004787692443764842,
      "rpe_rot_deg": 0.17964064167136207
     },
     "ray_center_gtK": {
      "rot_deg_median": 0.2990881904940501,
      "rot_deg_mean": 0.5059823141608368,
-     "trans_rel_median": 0.06734507924194261,
-     "trans_rel_mean": 0.12738641710516785,
-     "beats_umeyama_trans": 0.09532846715328468,
+     "trans_rel_median": 0.06816061084391371,
+     "trans_rel_mean": 0.11257903341815036,
+     "beats_umeyama_trans": 0.05693430656934306,
      "n_traj": 36,
-     "ate_rel": 0.015534300911617858,
-     "rpe_trans_rel": 0.010561669525380388,
+     "ate_rel": 0.015247597542259107,
+     "rpe_trans_rel": 0.009778828177244406,
      "rpe_rot_deg": 0.17964064167136207
     }
    }
@@ -167,7 +168,7 @@
    "n_pairs": 6850,
    "gt_motion": {
     "rot_deg_median": 0.21849774678654432,
-    "trans_rel_median": 0.003424771952280997
+    "trans_rel_median": 0.0034211146088696277
    },
    "cs_residual_median": 0.0013108395183688464,
    "rc_spread_median": 0.00299412238973244,
@@ -175,30 +176,30 @@
     "umeyama": {
      "rot_deg_median": 0.1187952234548644,
      "rot_deg_mean": 0.15704001291673,
-     "trans_rel_median": 0.0016719660266812653,
-     "trans_rel_mean": 0.0024416178611311535,
+     "trans_rel_median": 0.001665234699545968,
+     "trans_rel_mean": 0.0024352526645596974,
      "beats_umeyama_trans": null,
      "n_traj": 50,
      "ate_rel": 0.0015821666436858207,
-     "rpe_trans_rel": 0.001015524660222576,
+     "rpe_trans_rel": 0.00101537415311237,
      "rpe_rot_deg": 0.05062064192914761
     },
     "umeyama_conf": {
      "rot_deg_median": 0.1187953801031916,
      "rot_deg_mean": 0.157036572722206,
-     "trans_rel_median": 0.001671975898364559,
-     "trans_rel_mean": 0.0024415598209833753,
+     "trans_rel_median": 0.001665228361215847,
+     "trans_rel_mean": 0.00243519463215324,
      "beats_umeyama_trans": 0.5392700729927007,
      "n_traj": 50,
      "ate_rel": 0.0015821636063401805,
-     "rpe_trans_rel": 0.001015424446886375,
+     "rpe_trans_rel": 0.001015273968344425,
      "rpe_rot_deg": 0.050618670880359186
     },
     "ray_center": {
      "rot_deg_median": 0.1187953801031916,
      "rot_deg_mean": 0.157036572722206,
-     "trans_rel_median": 0.003209695309713688,
-     "trans_rel_mean": 0.0036883891434005226,
+     "trans_rel_median": 0.003191463819462722,
+     "trans_rel_mean": 0.003675389346549837,
      "beats_umeyama_trans": 0.15693430656934307,
      "n_traj": 50,
      "ate_rel": 0.0018004137513854233,
@@ -208,8 +209,8 @@
     "ray_center_gtK": {
      "rot_deg_median": 0.1187953801031916,
      "rot_deg_mean": 0.157036572722206,
-     "trans_rel_median": 0.00411408307565554,
-     "trans_rel_mean": 0.004894962772113629,
+     "trans_rel_median": 0.004095314633897513,
+     "trans_rel_mean": 0.004875476551644032,
      "beats_umeyama_trans": 0.1143065693430657,
      "n_traj": 50,
      "ate_rel": 0.0019768867490864645,
@@ -429,5 +430,5 @@
    1.0061798764647782
   ]
  },
- "runtime_s": 547.875462770462
+ "runtime_s": 175.79360675811768
 }

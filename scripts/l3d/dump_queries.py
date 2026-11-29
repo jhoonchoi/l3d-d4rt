@@ -7,6 +7,11 @@ query against the cached memory (design 5 in a second pass, from the design-4
 predictions), attach GT, and write one `.npz` per clip:
 `<out-root>/<run-name>/<subset>/<sequence>__c<clip_start>.npz`, plus
 `<out-root>/<run-name>/manifest.json`.
+
+With `--ttt-loss camera_swap` (or `gt_pose`, an oracle), the decoder is first adapted
+on each clip by `l3d.ttt` and the designs are decoded with the adapted weights, which
+are restored before the next clip (EXPERIMENTS.md section 6). `--split dev|test` keeps
+every `--split-mod`-th sequence (dev) or the others (test).
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 from eval_track3d_in_worldtrack import _compute_average_pts_within_thresh, _compute_scale_factor_global  # noqa: E402
+from l3d import ttt as l3d_ttt  # noqa: E402
 from l3d.engine import QueryEngine  # noqa: E402
 from l3d.flow3r_engine import Flow3rEngine  # noqa: E402
 from l3d.worldtrack_clip import WorldTrackClip, load_clip  # noqa: E402
@@ -118,7 +124,60 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Use a tiny random-init model (no checkpoint) for CPU smoke tests.",
     )
+    parser.add_argument("--split", default="all", choices=("all", "dev", "test"), help="Sequence split (sorted names).")
+    parser.add_argument("--split-mod", type=int, default=5, help="Every split-mod-th sequence (index %% mod == 0) is dev.")
+    ttt = parser.add_argument_group("test-time fine-tuning (l3d.ttt; OpenD4RT only)")
+    ttt.add_argument("--ttt-loss", default="none", choices=("none", *l3d_ttt.LOSSES), help="Adapt the decoder per clip first.")
+    ttt.add_argument("--ttt-steps", type=int, default=l3d_ttt.TTTConfig.steps)
+    ttt.add_argument("--ttt-lr", type=float, default=l3d_ttt.TTTConfig.lr)
+    ttt.add_argument("--ttt-warmup", type=int, default=l3d_ttt.TTTConfig.warmup, help="Linear lr warmup steps.")
+    ttt.add_argument("--ttt-params", default=l3d_ttt.TTTConfig.params, choices=l3d_ttt.PARAM_SETS)
+    ttt.add_argument("--ttt-pairs", type=int, default=l3d_ttt.TTTConfig.pairs, help="Camera pairs (t, c) per step.")
+    ttt.add_argument("--ttt-pixels", type=int, default=l3d_ttt.TTTConfig.pixels, help="Random pixels per pair.")
+    ttt.add_argument("--ttt-distill-queries", type=int, default=l3d_ttt.TTTConfig.distill_queries)
+    ttt.add_argument("--ttt-lam-cs", type=float, default=l3d_ttt.TTTConfig.lam_cs)
+    ttt.add_argument("--ttt-lam-distill", type=float, default=l3d_ttt.TTTConfig.lam_distill)
+    ttt.add_argument("--ttt-psi", default=l3d_ttt.TTTConfig.psi, choices=l3d_ttt.PSIS)
+    ttt.add_argument("--ttt-grad-clip", type=float, default=l3d_ttt.TTTConfig.grad_clip)
+    ttt.add_argument(
+        "--ttt-amp", default="none", choices=("none", "bf16", "fp16"),
+        help="Autocast of the TTT steps only (CUDA). Default fp32: bf16 rounding exceeds the camera-swap residual.",
+    )
+    ttt.add_argument("--ttt-seed", type=int, default=0, help="Seed of the TTT query schedule.")
     return parser.parse_args(argv)
+
+
+def ttt_config_from_args(args: argparse.Namespace) -> l3d_ttt.TTTConfig | None:
+    """The run's TTT settings, or None without `--ttt-loss`."""
+    if args.ttt_loss == "none":
+        return None
+    return l3d_ttt.TTTConfig(
+        loss=args.ttt_loss,
+        steps=int(args.ttt_steps),
+        lr=float(args.ttt_lr),
+        warmup=int(args.ttt_warmup),
+        params=args.ttt_params,
+        pairs=int(args.ttt_pairs),
+        pixels=int(args.ttt_pixels),
+        distill_queries=int(args.ttt_distill_queries),
+        lam_cs=float(args.ttt_lam_cs),
+        lam_distill=float(args.ttt_lam_distill),
+        psi=args.ttt_psi,
+        grad_clip=float(args.ttt_grad_clip),
+        amp=None if args.ttt_amp == "none" else args.ttt_amp,
+        seed=int(args.ttt_seed),
+    )
+
+
+def split_paths(paths: list[Path], split: str, mod: int) -> list[Path]:
+    """`dev`: sorted index % mod == 0; `test`: the rest; `all`: unchanged."""
+    paths = sorted(paths)
+    if split == "all":
+        return paths
+    if mod < 2:
+        raise ValueError("--split-mod must be >= 2")
+    keep_dev = split == "dev"
+    return [p for i, p in enumerate(paths) if (i % mod == 0) == keep_dev]
 
 
 # ---------------------------------------------------------------------- query designs
@@ -554,6 +613,26 @@ def clip_sanity(table: dict[str, np.ndarray]) -> dict[str, float]:
     return out
 
 
+def gt_clip_scale(engine: QueryEngine, clip: WorldTrackClip, seed: int, max_queries: int = 4096) -> float:
+    """GT scale (metres per model unit) of the unadapted model: upstream global median scale of
+    self-frame outputs at GT source pixels (`t_s = t_t = t_c`), up to `max_queries` random (t, n).
+
+    Used only by the `gt_pose` oracle, to put the GT translation in model units.
+    """
+    valid = valid_source_mask(clip)
+    t_idx, n_idx = np.nonzero(valid)
+    if t_idx.size == 0:
+        return float("nan")
+    rng = _clip_rng(seed, clip, 99)
+    if t_idx.size > max_queries:
+        pick = rng.choice(t_idx.size, size=max_queries, replace=False)
+        t_idx, n_idx = t_idx[pick], n_idx[pick]
+    uv = clip.gt_uv[t_idx, n_idx]
+    pred = engine.decode(uv[:, 0], uv[:, 1], t_idx, t_idx, t_idx)
+    gt = clip.gt_xyz_cam[t_idx, n_idx].astype(np.float64)
+    return float(_compute_scale_factor_global(gt, pred["xyz_3d"].astype(np.float64)))
+
+
 # ---------------------------------------------------------------------- main
 def _git_commit() -> dict[str, Any]:
     env_commit = os.environ.get("L3D_GIT_COMMIT", "")
@@ -580,12 +659,17 @@ def main(argv: list[str] | None = None) -> int:
     designs = _parse_int_list(args.designs)
     check_designs(designs)
     clip_starts = _parse_int_list(args.clip_start)
+    ttt_cfg = ttt_config_from_args(args)
+    if ttt_cfg is not None and args.model != "opend4rt":
+        raise ValueError("--ttt-loss needs --model opend4rt (a decoder to adapt).")
     if args.model == "flow3r":
         default_name = f"flow3r_T{int(args.clip_len)}"
     elif args.fake_model_tiny:
         default_name = f"fake_tiny_T{int(args.clip_len)}"
     else:
         default_name = f"{Path(args.model_config).parent.name}_T{int(args.clip_len)}"
+    if ttt_cfg is not None:
+        default_name += f"_ttt_{ttt_cfg.loss}_{ttt_cfg.params}_lr{ttt_cfg.lr:g}_s{ttt_cfg.steps}"
     run_name = args.run_name or default_name
     run_dir = Path(args.out_root) / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -625,6 +709,12 @@ def main(argv: list[str] | None = None) -> int:
     if int(args.clip_len) > engine.clip_frames:
         raise ValueError(f"--clip-len {args.clip_len} exceeds model clip_frames={engine.clip_frames}")
     logger.info("Device=%s amp=%s clip_frames=%d image_hw=%s", engine.device, engine.amp, engine.clip_frames, engine.image_hw)
+    ttt_params: dict[str, torch.nn.Parameter] = {}
+    ttt_saved: dict[str, torch.Tensor] = {}
+    if ttt_cfg is not None:
+        ttt_params = l3d_ttt.select_parameters(engine.model, ttt_cfg.params)
+        ttt_saved = l3d_ttt.snapshot(ttt_params)
+        logger.info("TTT %s on %d parameters", ttt_cfg.as_dict(), sum(p.numel() for p in ttt_params.values()))
 
     data_root = Path(args.data_root)
     if not data_root.exists():
@@ -642,6 +732,8 @@ def main(argv: list[str] | None = None) -> int:
         "device": str(engine.device),
         "gpu": torch.cuda.get_device_name(engine.device) if engine.device.type == "cuda" else "",
         "host": platform.node(),
+        "split": {"split": args.split, "mod": int(args.split_mod)},
+        "ttt": ttt_cfg.as_dict() if ttt_cfg is not None else None,
         "clips": [],
     }
     manifest_path = run_dir / "manifest.json"
@@ -656,7 +748,7 @@ def main(argv: list[str] | None = None) -> int:
         if not subset_dir.exists():
             logger.warning("Skipping missing subset directory: %s", subset_dir)
             continue
-        seq_paths = sorted(subset_dir.glob("*.npz"))
+        seq_paths = split_paths(list(subset_dir.glob("*.npz")), args.split, int(args.split_mod))
         if int(args.limit_seqs) > 0:
             seq_paths = seq_paths[: int(args.limit_seqs)]
         logger.info("Dumping subset=%s sequences=%d clip_starts=%s designs=%s", subset, len(seq_paths), clip_starts, designs)
@@ -685,11 +777,34 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 load_s = time.perf_counter() - t0
 
+                if ttt_cfg is not None and ttt_cfg.loss == "gt_pose" and not clip.pose_gt_valid:
+                    entry["status"] = "skipped: gt_pose needs GT poses"
+                    manifest["clips"].append(entry)
+                    logger.warning("Skipping %s c%d: gt_pose needs GT poses", seq_path.name, clip_start)
+                    continue
+
                 memory_path = run_dir / subset / f"{seq_path.stem}__c{int(clip_start)}.memory.pt" if args.save_memory else None
                 engine.encode(clip.video, aspect_wh=clip.aspect_wh, save_memory_path=memory_path)
                 encode_s = engine.last_encode_seconds
 
-                queries, pred, decode_info = decode_designs(engine, clip, designs, seed=int(args.seed))
+                ttt_info: dict[str, Any] = {}
+                try:
+                    if ttt_cfg is not None:
+                        scale = gt_clip_scale(engine, clip, seed=int(args.seed)) if ttt_cfg.loss == "gt_pose" else None
+                        ttt_info = l3d_ttt.adapt(
+                            engine,
+                            ttt_cfg,
+                            ttt_params,
+                            key=l3d_ttt.clip_key(f"{subset}/{seq_path.stem}/c{int(clip_start)}"),
+                            T_w2c=clip.T_w2c_gt if ttt_cfg.loss == "gt_pose" else None,
+                            scale=scale,
+                        )
+                        if scale is not None:
+                            ttt_info["gt_scale"] = float(scale)
+                    queries, pred, decode_info = decode_designs(engine, clip, designs, seed=int(args.seed))
+                finally:
+                    if ttt_cfg is not None:
+                        l3d_ttt.restore(ttt_params, ttt_saved)
                 decode_s = decode_info["decode_s"]
                 gt = fill_gt(clip, queries)
                 table = build_table(
@@ -726,6 +841,7 @@ def main(argv: list[str] | None = None) -> int:
                         "decode_s": float(decode_s),
                         "write_s": float(write_s),
                         **{k: v for k, v in decode_info.items() if k != "decode_s"},
+                        **{f"ttt_{k}": v for k, v in ttt_info.items()},
                         "file_bytes": int(out_path.stat().st_size),
                         "memory_path": str(memory_path) if memory_path is not None else "",
                     }

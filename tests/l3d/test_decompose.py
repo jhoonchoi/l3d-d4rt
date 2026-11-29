@@ -9,6 +9,7 @@ from l3d import decompose as dec
 from l3d import geometry as geo
 from l3d import sensitivity as sens
 from l3d import table
+from tests.l3d.helpers import pad_behind_camera, signed_median_z
 
 
 def _small_scene(seed: int = 0) -> sens.Scene:
@@ -151,3 +152,45 @@ def test_table_roundtrip_validate_and_from_table(tmp_path: Path) -> None:
     cam = dec.from_table(gauge)["camera_frame"]
     assert cam["gauge_share"] > 0.999
     assert np.median(cam["gauge_rot_deg"]) > 0.5
+
+
+def test_from_table_groups_rigid_objects_when_most_gt_is_behind_camera() -> None:
+    # Out-of-view GT entries can sit behind the camera. Where they are the majority the
+    # signed median z is negative, and a cut at rel_thresh * (signed median) < 0 would make
+    # every dynamic track its own group (no per-point residual left in the depth split).
+    scene = _small_scene(0)  # its two objects separate at the default cut
+    d = sens.synthetic_table(scene, sens.VirtualDecoder(scene, sens.Injection("nonrigid", "T", 0.05), seed=5))
+    base = dec.from_table(d)
+
+    aug = pad_behind_camera(d, 3 * scene.N, seed=5)
+    signed = signed_median_z(aug)
+    assert signed < 0
+    assert dec.reference_depth(aug["gt_xyz_cam"]) == pytest.approx(dec.reference_depth(d["gt_xyz_cam"]))
+    assert dec.reference_depth(aug["gt_xyz_cam"]) > 2.0
+
+    out = dec.from_table(aug)
+    np.testing.assert_array_equal(dec.table_groups(aug), out["labels"])  # run_gauge's groups
+    labels = out["labels"][: scene.N]
+    np.testing.assert_array_equal(labels, base["labels"])
+    assert (labels[scene.is_static] == 0).all()
+    for g in range(1, int(scene.group.max()) + 1):
+        lab = np.unique(labels[scene.group == g])
+        assert lab.size == 1 and lab[0] > 0
+    assert np.unique(labels[~scene.is_static]).size == int(scene.group.max())
+    assert out["depth_split"]["shares"] == pytest.approx(base["depth_split"]["shares"], abs=1e-12)
+    dyn_only = lambda lab: np.where(lab > 0, lab, -1)  # noqa: E731 - depth split of the dynamic tracks
+    assert dec.offset_jitter_split(out["e_d_grid"], dyn_only(out["labels"]))["shares"]["residual"] > 0.05
+
+    # The signed median instead: singleton groups, so the dynamic tracks' residual is 0.
+    traj = dec.world_trajectories(aug["gt_xyz_cam"], aug["T_w2c_gt"])
+    old = dec.group_tracks(traj, aug["is_static"], mode="rigid", ref_depth=signed)
+    dyn = ~aug["is_static"]
+    assert np.unique(old[dyn]).size == int(dyn.sum())
+    assert dec.offset_jitter_split(out["e_d_grid"], dyn_only(old))["shares"]["residual"] < 1e-12
+
+
+def test_reference_depth_ignores_behind_camera_and_nonfinite() -> None:
+    z = np.array([[-5.0, -4.0, -3.0, np.nan, 2.0, 3.0, 4.0]])
+    xyz = np.stack([np.zeros_like(z), np.zeros_like(z), z], axis=-1)
+    assert dec.reference_depth(xyz) == pytest.approx(3.0)
+    assert np.isnan(dec.reference_depth(-np.abs(xyz)))

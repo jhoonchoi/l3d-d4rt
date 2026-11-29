@@ -27,7 +27,7 @@ import numpy as np
 from l3d import geometry as geo
 from l3d.check_rows import MIN_POINTS, cross_pairs, row_errors
 from l3d.checks import pose_errors
-from l3d.decompose import table_scale
+from l3d.decompose import reference_depth, table_scale
 from l3d.t0 import irls_weights
 
 METHODS = ("umeyama", "trim20", "huber", "cauchy", "expconf", "oracle_trim20")
@@ -77,8 +77,7 @@ def clip_pose(d: dict[str, Any], min_points: int = MIN_POINTS) -> dict[str, Any]
     P, rel = err["P"], err["rel"]
     logit = d["p_conf_logit"].astype(np.float64)
     T_w2c = np.asarray(d["T_w2c_gt"], dtype=np.float64)
-    z = np.asarray(d["gt_xyz_cam"], dtype=np.float64)[..., 2]
-    ref_depth = float(np.median(z[np.isfinite(z)]))
+    ref_depth = reference_depth(d["gt_xyz_cam"])  # GT z > 0, as in check_rows.pose_baselines
     for design in DESIGNS:
         j, i = cross_pairs(d, design)
         ok = np.isfinite(P[j]).all(-1) & np.isfinite(P[i]).all(-1)

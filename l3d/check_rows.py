@@ -15,6 +15,7 @@ import numpy as np
 
 from l3d import checks
 from l3d import geometry as geo
+from l3d.decompose import reference_depth
 from l3d.table import DESIGNS, source_swap_rows
 
 _EPS = 1e-12
@@ -241,7 +242,8 @@ def pose_baselines(d: dict[str, Any], err: dict[str, np.ndarray], min_points: in
 
     ``umeyama_conf`` weights each pixel by ``sigmoid(conf_t) * sigmoid(conf_c)``; ray center
     uses its rotation with label-free ``K`` (fitted on the grid's self-frame outputs) or
-    ``K_gt``. Translations are relative to the clip's median GT depth. Also returns per-pair
+    ``K_gt``. Translations are relative to the clip's median GT depth
+    (:func:`l3d.decompose.reference_depth`, returned as ``ref_depth``). Also returns per-pair
     medians of the label-free camera-swap (SE(3)) and ray-center residuals, and ATE / RPE of
     the trajectory ``T_{t->0}`` (frame 0 = identity) per method.
     """
@@ -252,8 +254,7 @@ def pose_baselines(d: dict[str, Any], err: dict[str, np.ndarray], min_points: in
     K_fit = fit_K(d, err, "grid")
     K_gt = np.asarray(d["K_gt"], dtype=np.float64)
     T_w2c = np.asarray(d["T_w2c_gt"], dtype=np.float64)
-    z = np.asarray(d["gt_xyz_cam"], dtype=np.float64)[..., 2]
-    ref_depth = float(np.median(z[np.isfinite(z)]))
+    ref_depth = reference_depth(d["gt_xyz_cam"])  # GT z > 0 (out-of-view entries can be behind the camera)
     T = int(d["T"])
     uv = uv_px(d, i)
     w_logit = _logit(err["conf"][j] * err["conf"][i])
